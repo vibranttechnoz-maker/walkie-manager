@@ -1,220 +1,494 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
+
   <meta charset="UTF-8">
 
   <meta name="viewport"
         content="width=device-width, initial-scale=1.0,
         maximum-scale=1.0,user-scalable=no">
 
-  <meta name="theme-color" content="#111827">
+  <meta name="theme-color"
+        content="#111827">
 
-  <link rel="manifest" href="manifest.json">
+  <link rel="manifest"
+        href="manifest.json">
 
   <title>Walkie Scanner</title>
 
+
   <style>
+
     * {
       box-sizing: border-box;
     }
 
+
     body {
+
       margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f4f6fa;
-      color: #111827;
+
+      font-family:
+        Arial, sans-serif;
+
+      background:
+        #f4f6fa;
+
+      color:
+        #111827;
+
     }
+
 
     .container {
-      max-width: 600px;
-      margin: auto;
-      padding: 20px;
+
+      max-width:
+        600px;
+
+      margin:
+        auto;
+
+      padding:
+        20px;
+
     }
+
 
     h1 {
-      margin: 5px 0 20px;
-      font-size: 26px;
+
+      margin:
+        5px 0 20px;
+
+      font-size:
+        26px;
+
     }
+
 
     .card {
-      background: white;
-      border-radius: 18px;
-      padding: 20px;
-      margin-bottom: 18px;
-      box-shadow: 0 4px 15px rgba(0,0,0,.08);
+
+      background:
+        white;
+
+      border-radius:
+        18px;
+
+      padding:
+        20px;
+
+      margin-bottom:
+        18px;
+
+      box-shadow:
+        0 4px 15px rgba(0,0,0,.08);
+
     }
 
+
     label {
-      display: block;
-      font-weight: bold;
-      margin-bottom: 7px;
-      margin-top: 14px;
+
+      display:
+        block;
+
+      font-weight:
+        bold;
+
+      margin-bottom:
+        7px;
+
+      margin-top:
+        14px;
+
     }
+
 
     input,
     select {
-      width: 100%;
-      padding: 15px;
-      border: 1px solid #d1d5db;
-      border-radius: 12px;
-      font-size: 16px;
-      outline: none;
+
+      width:
+        100%;
+
+      padding:
+        15px;
+
+      border:
+        1px solid #d1d5db;
+
+      border-radius:
+        12px;
+
+      font-size:
+        16px;
+
+      outline:
+        none;
+
     }
+
 
     input:focus,
     select:focus {
-      border-color: #111827;
+
+      border-color:
+        #111827;
+
     }
+
 
     button {
-      border: 0;
-      border-radius: 12px;
-      padding: 14px 18px;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
+
+      border:
+        0;
+
+      border-radius:
+        12px;
+
+      padding:
+        14px 18px;
+
+      font-size:
+        16px;
+
+      font-weight:
+        bold;
+
+      cursor:
+        pointer;
+
     }
+
 
     .primary {
-      background: #111827;
-      color: white;
-      width: 100%;
+
+      background:
+        #111827;
+
+      color:
+        white;
+
+      width:
+        100%;
+
     }
+
 
     .secondary {
-      background: #e5e7eb;
-      color: #111827;
+
+      background:
+        #e5e7eb;
+
+      color:
+        #111827;
+
     }
+
 
     .danger {
-      background: #fee2e2;
-      color: #991b1b;
+
+      background:
+        #fee2e2;
+
+      color:
+        #991b1b;
+
     }
+
 
     .camera-box {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      background: #000;
-      border-radius: 16px;
-      overflow: hidden;
-      margin-top: 12px;
+
+      position:
+        relative;
+
+      width:
+        100%;
+
+      aspect-ratio:
+        1 / 1;
+
+      background:
+        #000;
+
+      border-radius:
+        16px;
+
+      overflow:
+        hidden;
+
+      margin-top:
+        12px;
+
     }
+
 
     #video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+
+      width:
+        100%;
+
+      height:
+        100%;
+
+      object-fit:
+        cover;
+
+      display:
+        block;
+
     }
+
 
     #canvas {
-      display: none;
+
+      display:
+        none;
+
     }
+
 
     .scan-frame {
-      position: absolute;
-      width: 65%;
-      height: 65%;
-      left: 17.5%;
-      top: 17.5%;
-      border: 4px solid #22c55e;
-      border-radius: 15px;
-      pointer-events: none;
+
+      position:
+        absolute;
+
+      width:
+        65%;
+
+      height:
+        65%;
+
+      left:
+        17.5%;
+
+      top:
+        17.5%;
+
+      border:
+        4px solid #22c55e;
+
+      border-radius:
+        15px;
+
+      pointer-events:
+        none;
+
     }
+
 
     .scan-line {
-      position: absolute;
-      left: 10%;
-      right: 10%;
-      top: 50%;
-      height: 3px;
-      background: #22c55e;
-      box-shadow: 0 0 10px #22c55e;
-      pointer-events: none;
+
+      position:
+        absolute;
+
+      left:
+        10%;
+
+      right:
+        10%;
+
+      top:
+        50%;
+
+      height:
+        3px;
+
+      background:
+        #22c55e;
+
+      box-shadow:
+        0 0 10px #22c55e;
+
+      pointer-events:
+        none;
+
     }
+
 
     .status {
-      text-align: center;
-      margin-top: 12px;
-      font-size: 15px;
-      color: #4b5563;
+
+      text-align:
+        center;
+
+      margin-top:
+        12px;
+
+      font-size:
+        15px;
+
+      color:
+        #4b5563;
+
     }
+
 
     .success {
-      color: #15803d;
-      font-weight: bold;
+
+      color:
+        #15803d;
+
+      font-weight:
+        bold;
+
     }
+
 
     .error {
-      color: #dc2626;
-      font-weight: bold;
+
+      color:
+        #dc2626;
+
+      font-weight:
+        bold;
+
     }
+
 
     .walkie {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #f3f4f6;
-      padding: 12px;
-      border-radius: 10px;
-      margin-top: 8px;
+
+      display:
+        flex;
+
+      justify-content:
+        space-between;
+
+      align-items:
+        center;
+
+      background:
+        #f3f4f6;
+
+      padding:
+        12px;
+
+      border-radius:
+        10px;
+
+      margin-top:
+        8px;
+
     }
+
 
     .walkie span {
-      font-weight: bold;
+
+      font-weight:
+        bold;
+
     }
+
 
     .remove {
-      background: #fee2e2;
-      color: #991b1b;
-      padding: 7px 12px;
-      font-size: 13px;
+
+      background:
+        #fee2e2;
+
+      color:
+        #991b1b;
+
+      padding:
+        7px 12px;
+
+      font-size:
+        13px;
+
     }
+
 
     .count {
-      font-size: 18px;
-      font-weight: bold;
-      margin-bottom: 10px;
+
+      font-size:
+        18px;
+
+      font-weight:
+        bold;
+
+      margin-bottom:
+        10px;
+
     }
+
 
     .small {
-      font-size: 13px;
-      color: #6b7280;
-      margin-top: 8px;
+
+      font-size:
+        13px;
+
+      color:
+        #6b7280;
+
+      margin-top:
+        8px;
+
     }
+
 
     .submit {
-      margin-top: 15px;
+
+      margin-top:
+        15px;
+
     }
 
+
     #debug {
-      margin-top: 10px;
-      font-size: 12px;
-      color: #6b7280;
-      word-break: break-word;
+
+      margin-top:
+        10px;
+
+      font-size:
+        12px;
+
+      color:
+        #6b7280;
+
+      word-break:
+        break-word;
+
     }
+
   </style>
+
 </head>
+
 
 <body>
 
+
 <div class="container">
 
-  <h1>📻 Walkie Scanner</h1>
+
+  <h1>
+    📻 Walkie Scanner
+  </h1>
+
 
   <!-- DETAILS -->
+
   <div class="card">
 
-    <label>Action</label>
+
+    <label>
+      Action
+    </label>
+
 
     <select id="action">
-      <option value="ISSUE">ISSUE</option>
-      <option value="RETURN">RETURN</option>
+
+      <option value="ISSUE">
+        ISSUE
+      </option>
+
+      <option value="RETURN">
+        RETURN
+      </option>
+
     </select>
 
 
-    <label>Event Name</label>
+    <label>
+      Event Name
+    </label>
+
 
     <input
       id="eventName"
@@ -222,7 +496,10 @@
       placeholder="Enter event name">
 
 
-    <label>Name</label>
+    <label>
+      Name
+    </label>
+
 
     <input
       id="name"
@@ -230,7 +507,10 @@
       placeholder="Person receiving / returning">
 
 
-    <label>Mobile Number</label>
+    <label>
+      Mobile Number
+    </label>
+
 
     <input
       id="mobile"
@@ -238,7 +518,10 @@
       placeholder="Mobile number">
 
 
-    <label>Staff / Approved By</label>
+    <label>
+      Staff / Approved By
+    </label>
+
 
     <input
       id="staff"
@@ -249,13 +532,17 @@
 
 
   <!-- CAMERA -->
+
   <div class="card">
+
 
     <div class="count">
       Scan Walkie QR Code
     </div>
 
+
     <div class="camera-box">
+
 
       <video
         id="video"
@@ -264,25 +551,38 @@
         muted>
       </video>
 
+
       <div class="scan-frame"></div>
+
       <div class="scan-line"></div>
 
+
     </div>
 
-    <div id="scanStatus" class="status">
+
+    <div
+      id="scanStatus"
+      class="status">
+
       Starting camera...
+
     </div>
+
 
     <canvas id="canvas"></canvas>
 
 
     <!-- MANUAL ENTRY -->
-    <div style="margin-top:15px;">
+
+    <div
+      style="margin-top:15px;">
+
 
       <input
         id="manualWalkie"
         type="text"
         placeholder="Or enter VT-001">
+
 
       <button
         class="secondary"
@@ -293,19 +593,30 @@
 
       </button>
 
+
     </div>
 
   </div>
 
 
   <!-- SELECTED WALKIES -->
+
   <div class="card">
 
+
     <div class="count">
-      <span id="count">0</span> Walkie(s) selected
+
+      <span id="count">
+        0
+      </span>
+
+      Walkie(s) selected
+
     </div>
 
+
     <div id="walkieList"></div>
+
 
     <button
       class="danger"
@@ -320,7 +631,9 @@
 
 
   <!-- SUBMIT -->
+
   <div class="card">
+
 
     <button
       class="primary submit"
@@ -330,59 +643,112 @@
 
     </button>
 
-    <div id="submitStatus" class="status"></div>
+
+    <div
+      id="submitStatus"
+      class="status">
+
+    </div>
+
 
   </div>
+
 
 </div>
 
 
 <!-- jsQR -->
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+
+<script
+  src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js">
+</script>
 
 
 <script>
+
+
+/*
+=========================================================
+APPS SCRIPT URL
+=========================================================
+*/
 
 const EXEC_URL =
 "https://script.google.com/macros/s/AKfycbxfQmz3YlNdF-KvxV6wBWL3NM061Gd7cQxB8b4JXTIDGdDp7ny9E4rgoXDp30Ywv7Mb/exec";
 
 
+/*
+=========================================================
+GLOBAL VARIABLES
+=========================================================
+*/
+
 let video;
+
 let canvas;
+
 let ctx;
 
-let scanning = false;
+let scanning =
+  false;
 
-let walkies = [];
+let walkies =
+  [];
 
-let lastScanned = "";
+let lastScanned =
+  "";
 
-let lastScanTime = 0;
+let lastScanTime =
+  0;
 
 
-/* =====================================================
-   START CAMERA
-===================================================== */
+/*
+=========================================================
+START CAMERA
+=========================================================
+*/
 
 async function startCamera() {
 
-  video = document.getElementById("video");
-  canvas = document.getElementById("canvas");
-  ctx = canvas.getContext("2d", {
-    willReadFrequently: true
-  });
+  video =
+    document.getElementById(
+      "video"
+    );
+
+
+  canvas =
+    document.getElementById(
+      "canvas"
+    );
+
+
+  ctx =
+    canvas.getContext(
+      "2d",
+      {
+        willReadFrequently:
+          true
+      }
+    );
+
 
   const status =
-    document.getElementById("scanStatus");
+    document.getElementById(
+      "scanStatus"
+    );
+
 
   try {
 
-    if (!navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia) {
+    if (
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
 
       throw new Error(
         "Camera API is not available in this browser."
       );
+
     }
 
 
@@ -390,127 +756,202 @@ async function startCamera() {
       await navigator.mediaDevices.getUserMedia({
 
         video: {
+
           facingMode: {
-            ideal: "environment"
+
+            ideal:
+              "environment"
+
           },
 
           width: {
-            ideal: 1280
+
+            ideal:
+              1280
+
           },
 
           height: {
-            ideal: 720
+
+            ideal:
+              720
+
           }
+
         },
 
-        audio: false
+        audio:
+          false
 
       });
 
 
-    video.srcObject = stream;
+    video.srcObject =
+      stream;
+
 
     await video.play();
+
 
     status.innerHTML =
       "🟢 Camera active — point at Walkie QR code";
 
-    status.className = "status success";
 
-    scanning = true;
+    status.className =
+      "status success";
+
+
+    scanning =
+      true;
+
 
     scanLoop();
 
   }
 
+
   catch (error) {
 
-    console.error(error);
+    console.error(
+      error
+    );
+
 
     status.innerHTML =
       "❌ Camera could not start. Please allow camera permission.";
 
-    status.className = "status error";
+
+    status.className =
+      "status error";
 
   }
+
 }
 
 
-/* =====================================================
-   QR SCAN LOOP
-===================================================== */
+/*
+=========================================================
+QR SCAN LOOP
+=========================================================
+*/
 
 function scanLoop() {
 
   if (!scanning) {
+
     return;
+
   }
 
 
-  if (video.readyState ===
-      video.HAVE_ENOUGH_DATA) {
+  if (
+    video.readyState ===
+    video.HAVE_ENOUGH_DATA
+  ) {
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width =
+      video.videoWidth;
+
+
+    canvas.height =
+      video.videoHeight;
+
 
     ctx.drawImage(
+
       video,
+
       0,
+
       0,
+
       canvas.width,
+
       canvas.height
+
     );
 
 
     const imageData =
       ctx.getImageData(
+
         0,
+
         0,
+
         canvas.width,
+
         canvas.height
+
       );
 
 
     const code =
       jsQR(
+
         imageData.data,
+
         imageData.width,
+
         imageData.height,
+
         {
+
           inversionAttempts:
             "attemptBoth"
+
         }
+
       );
 
 
     if (code) {
 
       const value =
-        String(code.data)
-          .trim()
-          .toUpperCase();
+        String(
+          code.data
+        )
+        .trim()
+        .toUpperCase();
 
 
-      if (/^VT-\d+$/i.test(value)) {
+      if (
+        /^VT-\d+$/i.test(
+          value
+        )
+      ) {
 
         const now =
           Date.now();
 
 
         /*
-         Prevent the same QR from
-         being added repeatedly.
+        Prevent the same QR
+        from being added repeatedly.
         */
 
         if (
-          value !== lastScanned ||
-          now - lastScanTime > 2000
+
+          value !==
+            lastScanned ||
+
+          now -
+            lastScanTime >
+            2000
+
         ) {
 
-          lastScanned = value;
-          lastScanTime = now;
+          lastScanned =
+            value;
 
-          addWalkie(value);
+
+          lastScanTime =
+            now;
+
+
+          addWalkie(
+            value
+          );
 
         }
 
@@ -521,13 +962,18 @@ function scanLoop() {
   }
 
 
-  requestAnimationFrame(scanLoop);
+  requestAnimationFrame(
+    scanLoop
+  );
+
 }
 
 
-/* =====================================================
-   ADD WALKIE
-===================================================== */
+/*
+=========================================================
+ADD WALKIE
+=========================================================
+*/
 
 function addWalkie(id) {
 
@@ -537,161 +983,250 @@ function addWalkie(id) {
       .toUpperCase();
 
 
-  if (!/^VT-\d+$/.test(id)) {
+  if (
+    !/^VT-\d+$/.test(id)
+  ) {
 
     showScanMessage(
-      "Invalid Walkie ID: " + id,
+      "Invalid Walkie ID: " +
+      id,
       true
     );
 
     return;
+
   }
 
 
-  if (walkies.includes(id)) {
+  if (
+    walkies.includes(id)
+  ) {
 
     showScanMessage(
-      id + " already added.",
+      id +
+      " already added.",
       true
     );
 
     return;
+
   }
 
 
-  walkies.push(id);
+  walkies.push(
+    id
+  );
+
 
   renderWalkies();
 
+
   showScanMessage(
-    "✓ " + id + " added",
+    "✓ " +
+    id +
+    " added",
     false
   );
 
 
   /*
-   Phone vibration
+  Phone vibration.
   */
 
-  if (navigator.vibrate) {
-    navigator.vibrate(100);
+  if (
+    navigator.vibrate
+  ) {
+
+    navigator.vibrate(
+      100
+    );
+
   }
+
 }
 
 
-/* =====================================================
-   MANUAL ADD
-===================================================== */
+/*
+=========================================================
+MANUAL ENTRY
+=========================================================
+*/
 
 function addManualWalkie() {
 
   const input =
-    document.getElementById("manualWalkie");
+    document.getElementById(
+      "manualWalkie"
+    );
+
 
   const value =
-    input.value.trim().toUpperCase();
+    input.value
+      .trim()
+      .toUpperCase();
 
 
   if (!value) {
+
     return;
+
   }
 
 
-  addWalkie(value);
+  addWalkie(
+    value
+  );
 
-  input.value = "";
+
+  input.value =
+    "";
+
 
   input.focus();
+
 }
 
 
-/* =====================================================
-   RENDER LIST
-===================================================== */
+/*
+=========================================================
+RENDER WALKIE LIST
+=========================================================
+*/
 
 function renderWalkies() {
 
   const list =
-    document.getElementById("walkieList");
+    document.getElementById(
+      "walkieList"
+    );
+
 
   const count =
-    document.getElementById("count");
+    document.getElementById(
+      "count"
+    );
 
 
   count.textContent =
     walkies.length;
 
 
-  list.innerHTML = "";
+  list.innerHTML =
+    "";
 
 
-  walkies.forEach(function(id, index) {
+  walkies.forEach(
+    function(id, index) {
 
-    const row =
-      document.createElement("div");
-
-    row.className = "walkie";
-
-
-    const span =
-      document.createElement("span");
-
-    span.textContent =
-      "📻 " + id;
+      const row =
+        document.createElement(
+          "div"
+        );
 
 
-    const button =
-      document.createElement("button");
-
-    button.className =
-      "remove";
-
-    button.textContent =
-      "Remove";
+      row.className =
+        "walkie";
 
 
-    button.onclick =
-      function() {
-
-        walkies.splice(index, 1);
-
-        renderWalkies();
-
-      };
+      const span =
+        document.createElement(
+          "span"
+        );
 
 
-    row.appendChild(span);
-    row.appendChild(button);
+      span.textContent =
+        "📻 " +
+        id;
 
-    list.appendChild(row);
 
-  });
+      const button =
+        document.createElement(
+          "button"
+        );
+
+
+      button.className =
+        "remove";
+
+
+      button.textContent =
+        "Remove";
+
+
+      button.onclick =
+        function() {
+
+          walkies.splice(
+            index,
+            1
+          );
+
+
+          renderWalkies();
+
+        };
+
+
+      row.appendChild(
+        span
+      );
+
+
+      row.appendChild(
+        button
+      );
+
+
+      list.appendChild(
+        row
+      );
+
+    }
+  );
+
 }
 
 
-/* =====================================================
-   CLEAR ALL
-===================================================== */
+/*
+=========================================================
+CLEAR ALL
+=========================================================
+*/
 
 function clearAll() {
 
-  walkies = [];
+  walkies =
+    [];
 
-  lastScanned = "";
+
+  lastScanned =
+    "";
+
+
+  lastScanTime =
+    0;
+
 
   renderWalkies();
 
 }
 
 
-/* =====================================================
-   STATUS MESSAGE
-===================================================== */
+/*
+=========================================================
+SCAN STATUS
+=========================================================
+*/
 
-function showScanMessage(message, isError) {
+function showScanMessage(
+  message,
+  isError
+) {
 
   const status =
-    document.getElementById("scanStatus");
+    document.getElementById(
+      "scanStatus"
+    );
 
 
   status.textContent =
@@ -704,55 +1239,82 @@ function showScanMessage(message, isError) {
       : "status success";
 
 
-  setTimeout(function() {
+  setTimeout(
+    function() {
 
-    if (scanning) {
+      if (
+        scanning
+      ) {
 
-      status.textContent =
-        "🟢 Camera active — point at Walkie QR code";
+        status.textContent =
+          "🟢 Camera active — point at Walkie QR code";
 
-      status.className =
-        "status success";
 
-    }
+        status.className =
+          "status success";
 
-  }, 1500);
+      }
+
+    },
+    1500
+  );
+
 }
 
 
-/* =====================================================
-   SUBMIT
-===================================================== */
+/*
+=========================================================
+SUBMIT BATCH
+=========================================================
+*/
 
 async function submitBatch() {
 
   const action =
-    document.getElementById("action")
-      .value;
+    document.getElementById(
+      "action"
+    ).value;
+
 
   const eventName =
-    document.getElementById("eventName")
-      .value.trim();
+    document.getElementById(
+      "eventName"
+    ).value.trim();
+
 
   const name =
-    document.getElementById("name")
-      .value.trim();
+    document.getElementById(
+      "name"
+    ).value.trim();
+
 
   const mobile =
-    document.getElementById("mobile")
-      .value.trim();
+    document.getElementById(
+      "mobile"
+    ).value.trim();
+
 
   const staff =
-    document.getElementById("staff")
-      .value.trim();
+    document.getElementById(
+      "staff"
+    ).value.trim();
+
 
   const status =
-    document.getElementById("submitStatus");
+    document.getElementById(
+      "submitStatus"
+    );
 
+
+  /*
+  Validation.
+  */
 
   if (!eventName) {
 
-    alert("Please enter Event Name.");
+    alert(
+      "Please enter Event Name."
+    );
 
     return;
 
@@ -761,39 +1323,97 @@ async function submitBatch() {
 
   if (!name) {
 
-    alert("Please enter Name.");
+    alert(
+      "Please enter Name."
+    );
 
     return;
 
   }
 
 
-  if (walkies.length === 0) {
+  if (
+    walkies.length === 0
+  ) {
 
-    alert("Please scan at least one Walkie.");
+    alert(
+      "Please scan at least one Walkie."
+    );
 
     return;
 
   }
 
 
-  const params = new URLSearchParams();
+  /*
+  Build API parameters.
+  */
 
-  params.append("api", "submit");
-  params.append("action", action);
-  params.append("eventName", eventName);
-  params.append("name", name);
-  params.append("mobile", mobile);
-  params.append("staff", staff);
-  params.append("walkies", walkies.join(","));
+  const params =
+    new URLSearchParams();
+
+
+  params.append(
+    "api",
+    "submit"
+  );
+
+
+  params.append(
+    "action",
+    action
+  );
+
+
+  params.append(
+    "eventName",
+    eventName
+  );
+
+
+  params.append(
+    "name",
+    name
+  );
+
+
+  params.append(
+    "mobile",
+    mobile
+  );
+
+
+  params.append(
+    "staff",
+    staff
+  );
+
+
+  /*
+  IMPORTANT:
+
+  Use | between Walkie IDs.
+
+  Example:
+
+  VT-001|VT-002|VT-003
+  */
+
+  params.append(
+    "walkies",
+    walkies.join("|")
+  );
 
 
   const requestUrl =
-    EXEC_URL + "?" + params.toString();
+    EXEC_URL +
+    "?" +
+    params.toString();
 
 
   status.innerHTML =
-    "⏳ Sending batch...";
+    "⏳ Checking Walkie availability...";
+
 
   status.className =
     "status";
@@ -801,15 +1421,35 @@ async function submitBatch() {
 
   try {
 
+    /*
+    Send GET request.
+
+    We use CORS because we need
+    to read the Apps Script response.
+    */
+
     const response =
-      await fetch(requestUrl, {
+      await fetch(
+        requestUrl,
+        {
 
-        method: "GET",
-        mode: "cors",
-        cache: "no-store"
+          method:
+            "GET",
 
-      });
+          mode:
+            "cors",
 
+          cache:
+            "no-store"
+
+        }
+      );
+
+
+    /*
+    Convert Apps Script
+    JSON response.
+    */
 
     const result =
       await response.json();
@@ -821,41 +1461,89 @@ async function submitBatch() {
     );
 
 
-    if (!result.success) {
+    /*
+    Backend rejected request.
+
+    Example:
+
+    These Walkies are already ISSUED:
+    VT-007 (Virender Test / H-001)
+    */
+
+    if (
+      !result.success
+    ) {
 
       status.innerHTML =
-        "❌ " + result.message;
+        "❌ " +
+        result.message;
+
 
       status.className =
         "status error";
+
+
+      /*
+      IMPORTANT:
+
+      Do NOT clear the selected
+      Walkies when there is an error.
+
+      The user can correct the batch
+      and submit again.
+      */
 
       return;
 
     }
 
 
+    /*
+    Successful transaction.
+    */
+
     status.innerHTML =
-      "✅ " + result.message;
+      "✅ " +
+      result.message;
+
 
     status.className =
       "status success";
 
 
-    walkies = [];
+    /*
+    Only clear the selected Walkies
+    after confirmed success.
+    */
 
-    lastScanned = "";
+    walkies =
+      [];
+
+
+    lastScanned =
+      "";
+
+
+    lastScanTime =
+      0;
+
 
     renderWalkies();
 
-
   }
+
 
   catch (error) {
 
-    console.error(error);
+    console.error(
+      "Scanner error:",
+      error
+    );
+
 
     status.innerHTML =
       "❌ Could not communicate with server.";
+
 
     status.className =
       "status error";
@@ -865,19 +1553,27 @@ async function submitBatch() {
 }
 
 
-/* =====================================================
-   ENTER KEY FOR MANUAL ENTRY
-===================================================== */
+/*
+=========================================================
+ENTER KEY FOR MANUAL ENTRY
+=========================================================
+*/
 
 document
-  .getElementById("manualWalkie")
+  .getElementById(
+    "manualWalkie"
+  )
   .addEventListener(
     "keydown",
     function(event) {
 
-      if (event.key === "Enter") {
+      if (
+        event.key ===
+        "Enter"
+      ) {
 
         event.preventDefault();
+
 
         addManualWalkie();
 
@@ -887,9 +1583,11 @@ document
   );
 
 
-/* =====================================================
-   START
-===================================================== */
+/*
+=========================================================
+START
+=========================================================
+*/
 
 window.addEventListener(
   "load",
@@ -903,4 +1601,5 @@ window.addEventListener(
 </script>
 
 </body>
+
 </html>
