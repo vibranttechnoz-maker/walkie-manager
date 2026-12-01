@@ -730,26 +730,21 @@ async function submitBatch() {
     document.getElementById("action")
       .value;
 
-
   const eventName =
     document.getElementById("eventName")
       .value.trim();
-
 
   const name =
     document.getElementById("name")
       .value.trim();
 
-
   const mobile =
     document.getElementById("mobile")
       .value.trim();
 
-
   const staff =
     document.getElementById("staff")
       .value.trim();
-
 
   const status =
     document.getElementById("submitStatus");
@@ -782,21 +777,19 @@ async function submitBatch() {
   }
 
 
-  const payload = {
+  const params = new URLSearchParams();
 
-    action: action,
+  params.append("api", "submit");
+  params.append("action", action);
+  params.append("eventName", eventName);
+  params.append("name", name);
+  params.append("mobile", mobile);
+  params.append("staff", staff);
+  params.append("walkies", walkies.join(","));
 
-    eventName: eventName,
 
-    name: name,
-
-    mobile: mobile,
-
-    staff: staff,
-
-    walkies: walkies
-
-  };
+  const requestUrl =
+    EXEC_URL + "?" + params.toString();
 
 
   status.innerHTML =
@@ -808,31 +801,49 @@ async function submitBatch() {
 
   try {
 
-    await fetch(EXEC_URL, {
+    const response =
+      await fetch(requestUrl, {
 
-      method: "POST",
+        method: "GET",
+        mode: "cors",
+        cache: "no-store"
 
-      mode: "no-cors",
+      });
 
-      headers: {
-        "Content-Type":
-          "text/plain;charset=utf-8"
-      },
 
-      body:
-        JSON.stringify(payload)
+    const result =
+      await response.json();
 
-    });
+
+    console.log(
+      "Apps Script response:",
+      result
+    );
+
+
+    if (!result.success) {
+
+      status.innerHTML =
+        "❌ " + result.message;
+
+      status.className =
+        "status error";
+
+      return;
+
+    }
 
 
     status.innerHTML =
-      "✅ Batch sent successfully. Check the Sheet.";
+      "✅ " + result.message;
 
     status.className =
       "status success";
 
 
     walkies = [];
+
+    lastScanned = "";
 
     renderWalkies();
 
@@ -844,7 +855,7 @@ async function submitBatch() {
     console.error(error);
 
     status.innerHTML =
-      "❌ Could not send batch.";
+      "❌ Could not communicate with server.";
 
     status.className =
       "status error";
