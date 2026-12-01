@@ -2,16 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#111827">
 
-  <link rel="manifest" href="manifest.json">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+  <meta name="theme-color"
+        content="#111827">
+
+  <link rel="manifest"
+        href="manifest.json">
 
   <title>Walkie Scanner</title>
 
-  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <!-- QR decoder -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
   <style>
+
     * {
       box-sizing: border-box;
     }
@@ -94,7 +101,6 @@
       border-radius: 10px;
       font-weight: bold;
       font-size: 15px;
-      cursor: pointer;
     }
 
     .action-buttons button.active {
@@ -103,11 +109,33 @@
       border-color: #111827;
     }
 
-    #reader {
+    #cameraContainer {
+      position: relative;
       width: 100%;
-      overflow: hidden;
+      background: #111;
       border-radius: 12px;
+      overflow: hidden;
       margin-bottom: 12px;
+    }
+
+    #video {
+      width: 100%;
+      display: block;
+    }
+
+    #canvas {
+      display: none;
+    }
+
+    .scan-box {
+      position: absolute;
+      width: 65%;
+      height: 65%;
+      top: 17.5%;
+      left: 17.5%;
+      border: 4px solid #22c55e;
+      border-radius: 10px;
+      pointer-events: none;
     }
 
     .scan-status {
@@ -139,11 +167,6 @@
     .btn-dark {
       background: #111827;
       color: white;
-    }
-
-    .btn-light {
-      background: #e5e7eb;
-      color: #111827;
     }
 
     .btn-success {
@@ -210,6 +233,7 @@
       background: #dbeafe;
       color: #1e40af;
     }
+
   </style>
 </head>
 
@@ -222,85 +246,111 @@
     <p>Issue & Return Management</p>
   </div>
 
-  <div id="message" class="message"></div>
+  <div id="message"
+       class="message"></div>
 
   <div class="card">
 
     <label>Action</label>
 
     <div class="action-buttons">
-      <button id="issueBtn" class="active" onclick="setAction('ISSUE')">
+
+      <button id="issueBtn"
+              class="active"
+              onclick="setAction('ISSUE')">
         ISSUE
       </button>
 
-      <button id="returnBtn" onclick="setAction('RETURN')">
+      <button id="returnBtn"
+              onclick="setAction('RETURN')">
         RETURN
       </button>
+
     </div>
 
     <label>Event Name</label>
-    <input
-      type="text"
-      id="eventName"
-      placeholder="Enter event name"
-    >
+
+    <input type="text"
+           id="eventName"
+           placeholder="Enter event name">
 
     <label>Name</label>
-    <input
-      type="text"
-      id="name"
-      placeholder="Person receiving / returning"
-    >
+
+    <input type="text"
+           id="name"
+           placeholder="Person receiving / returning">
 
     <label>Mobile Number</label>
-    <input
-      type="tel"
-      id="mobile"
-      placeholder="Mobile number"
-    >
+
+    <input type="tel"
+           id="mobile"
+           placeholder="Mobile number">
 
     <label>Approved By</label>
-    <input
-      type="text"
-      id="staff"
-      placeholder="Staff / Approved by"
-    >
+
+    <input type="text"
+           id="staff"
+           placeholder="Staff / Approved by">
 
   </div>
+
+
+  <!-- CAMERA -->
 
   <div class="card">
 
     <label>Scan Walkie QR Code</label>
 
-    <div id="reader"></div>
+    <div id="cameraContainer">
 
-    <div class="scan-status" id="scanStatus">
+      <video id="video"
+             autoplay
+             playsinline>
+      </video>
+
+      <div class="scan-box"></div>
+
+      <canvas id="canvas"></canvas>
+
+    </div>
+
+    <div id="scanStatus"
+         class="scan-status">
       Starting camera...
     </div>
 
-    <div class="manual-row">
-      <input
-        type="text"
-        id="manualWalkie"
-        placeholder="Or enter VT-001"
-      >
 
-      <button class="btn-dark" onclick="addManualWalkie()">
+    <div class="manual-row">
+
+      <input type="text"
+             id="manualWalkie"
+             placeholder="Or enter VT-001">
+
+      <button class="btn-dark"
+              onclick="addManualWalkie()">
         Add
       </button>
+
     </div>
 
   </div>
 
+
+  <!-- SELECTED WALKIES -->
+
   <div class="card">
 
-    <div class="count" id="count">
+    <div id="count"
+         class="count">
       0 Walkies selected
     </div>
 
-    <div id="walkieList" class="walkie-list"></div>
+    <div id="walkieList"
+         class="walkie-list">
+    </div>
 
-    <button class="btn-success" onclick="submitBatch()">
+    <button class="btn-success"
+            onclick="submitBatch()">
       Submit Batch
     </button>
 
@@ -308,30 +358,62 @@
 
 </div>
 
+
 <script>
+
+/* =====================================================
+   APPS SCRIPT URL
+===================================================== */
 
 const EXEC_URL =
 "https://script.google.com/macros/s/AKfycbxfQmz3YlNdF-KvxV6wBWL3NM061Gd7cQxB8b4JXTIDGdDp7ny9E4rgoXDp30Ywv7Mb/exec";
 
+
+/* =====================================================
+   VARIABLES
+===================================================== */
+
 let action = "ISSUE";
+
 let walkies = [];
-let scanner = null;
-let scannerStarted = false;
+
+let video =
+document.getElementById("video");
+
+let canvas =
+document.getElementById("canvas");
+
+let context =
+canvas.getContext("2d");
+
+let scanning = false;
+
+let lastScanned = "";
+
+let lastScanTime = 0;
 
 
-/* -------------------------
+/* =====================================================
    ACTION
-------------------------- */
+===================================================== */
 
 function setAction(newAction) {
 
   action = newAction;
 
-  document.getElementById("issueBtn")
-    .classList.toggle("active", action === "ISSUE");
+  document
+    .getElementById("issueBtn")
+    .classList.toggle(
+      "active",
+      action === "ISSUE"
+    );
 
-  document.getElementById("returnBtn")
-    .classList.toggle("active", action === "RETURN");
+  document
+    .getElementById("returnBtn")
+    .classList.toggle(
+      "active",
+      action === "RETURN"
+    );
 
   showMessage(
     action === "ISSUE"
@@ -342,41 +424,50 @@ function setAction(newAction) {
 }
 
 
-/* -------------------------
+/* =====================================================
    MESSAGE
-------------------------- */
+===================================================== */
 
 function showMessage(message, type) {
 
-  const box = document.getElementById("message");
+  const box =
+    document.getElementById("message");
 
   box.textContent = message;
 
-  box.className = "message show " + type;
+  box.className =
+    "message show " + type;
 
-  setTimeout(() => {
+  setTimeout(function() {
+
     box.classList.remove("show");
+
   }, 4000);
 }
 
 
-/* -------------------------
-   VALIDATE WALKIE
-------------------------- */
+/* =====================================================
+   VALID WALKIE ID
+===================================================== */
 
 function validWalkieId(id) {
 
   return /^VT-\d+$/i.test(id);
+
 }
 
 
-/* -------------------------
+/* =====================================================
    ADD WALKIE
-------------------------- */
+===================================================== */
 
 function addWalkie(id) {
 
-  id = String(id).trim().toUpperCase();
+  id =
+    String(id)
+      .trim()
+      .toUpperCase();
+
 
   if (!validWalkieId(id)) {
 
@@ -386,7 +477,9 @@ function addWalkie(id) {
     );
 
     return;
+
   }
+
 
   if (walkies.includes(id)) {
 
@@ -396,174 +489,331 @@ function addWalkie(id) {
     );
 
     return;
+
   }
+
 
   walkies.push(id);
 
   updateWalkieList();
 
+
   if (navigator.vibrate) {
+
     navigator.vibrate(100);
+
   }
+
+
+  showMessage(
+    id + " scanned successfully.",
+    "success"
+  );
+
 }
 
 
-/* -------------------------
+/* =====================================================
    MANUAL ENTRY
-------------------------- */
+===================================================== */
 
 function addManualWalkie() {
 
-  const input = document.getElementById("manualWalkie");
+  const input =
+    document.getElementById("manualWalkie");
 
-  const id = input.value.trim();
+  const id =
+    input.value.trim();
+
 
   if (!id) {
+
     return;
+
   }
+
 
   addWalkie(id);
 
   input.value = "";
+
 }
 
 
-/* -------------------------
+/* =====================================================
    REMOVE
-------------------------- */
+===================================================== */
 
 function removeWalkie(id) {
 
-  walkies = walkies.filter(
-    x => x !== id
-  );
+  walkies =
+    walkies.filter(
+      x => x !== id
+    );
 
   updateWalkieList();
+
 }
 
 
-/* -------------------------
+/* =====================================================
    UPDATE LIST
-------------------------- */
+===================================================== */
 
 function updateWalkieList() {
 
-  const list = document.getElementById("walkieList");
+  const list =
+    document.getElementById("walkieList");
 
-  const count = document.getElementById("count");
+  const count =
+    document.getElementById("count");
+
 
   count.textContent =
     walkies.length +
-    (walkies.length === 1
-      ? " Walkie selected"
-      : " Walkies selected");
+    (
+      walkies.length === 1
+        ? " Walkie selected"
+        : " Walkies selected"
+    );
+
 
   list.innerHTML = "";
 
-  walkies.forEach(id => {
 
-    const div = document.createElement("div");
+  walkies.forEach(function(id) {
 
-    div.className = "walkie-item";
+    const div =
+      document.createElement("div");
+
+    div.className =
+      "walkie-item";
+
 
     div.innerHTML = `
-      <span class="walkie-id">${id}</span>
+
+      <span class="walkie-id">
+        ${id}
+      </span>
 
       <button
         class="remove"
         onclick="removeWalkie('${id}')">
         Remove
       </button>
+
     `;
 
+
     list.appendChild(div);
+
   });
+
 }
 
 
-/* -------------------------
-   QR SUCCESS
-------------------------- */
-
-function onScanSuccess(decodedText) {
-
-  addWalkie(decodedText);
-}
-
-
-/* -------------------------
+/* =====================================================
    START CAMERA
-------------------------- */
+===================================================== */
 
-async function startScanner() {
+async function startCamera() {
 
   const status =
     document.getElementById("scanStatus");
 
+
   try {
 
-    scanner = new Html5Qrcode("reader");
+    const stream =
+      await navigator.mediaDevices.getUserMedia({
 
-    await scanner.start(
+        video: {
+          facingMode: {
+            ideal: "environment"
+          }
+        },
 
-      {
-        facingMode: "environment"
-      },
+        audio: false
 
-      {
-        fps: 10,
+      });
 
-        qrbox: {
-          width: 250,
-          height: 250
-        }
-      },
 
-      onScanSuccess,
+    video.srcObject =
+      stream;
 
-      function(errorMessage) {
-        // Ignore normal QR scanning errors.
-      }
 
-    );
+    await video.play();
 
-    scannerStarted = true;
 
     status.textContent =
       "Camera active — point at Walkie QR code";
+
+
+    scanning = true;
+
+
+    requestAnimationFrame(scanQR);
+
 
   } catch (error) {
 
     console.error(error);
 
+
     status.textContent =
       "Camera could not start. Use manual entry below.";
 
+
     showMessage(
-      "Camera permission/start failed. You can enter the Walkie ID manually.",
+      "Camera permission/start failed.",
       "error"
     );
+
   }
+
 }
 
 
-/* -------------------------
-   SUBMIT
-------------------------- */
+/* =====================================================
+   QR SCANNING
+===================================================== */
+
+function scanQR() {
+
+  if (!scanning) {
+
+    return;
+
+  }
+
+
+  if (
+    video.readyState ===
+    video.HAVE_ENOUGH_DATA
+  ) {
+
+    canvas.width =
+      video.videoWidth;
+
+    canvas.height =
+      video.videoHeight;
+
+
+    context.drawImage(
+      video,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+
+    const imageData =
+      context.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+
+
+    const code =
+      jsQR(
+        imageData.data,
+        imageData.width,
+        imageData.height,
+        {
+          inversionAttempts:
+            "attemptBoth"
+        }
+      );
+
+
+    if (code) {
+
+      const decoded =
+        code.data
+          .trim()
+          .toUpperCase();
+
+
+      const now =
+        Date.now();
+
+
+      if (
+        decoded !== lastScanned ||
+        now - lastScanTime > 2000
+      ) {
+
+        lastScanned =
+          decoded;
+
+        lastScanTime =
+          now;
+
+
+        if (
+          validWalkieId(decoded)
+        ) {
+
+          addWalkie(decoded);
+
+        } else {
+
+          showMessage(
+            "QR detected: " +
+            decoded +
+            " — not a valid Walkie ID.",
+            "error"
+          );
+
+        }
+
+      }
+
+    }
+
+  }
+
+
+  requestAnimationFrame(scanQR);
+
+}
+
+
+/* =====================================================
+   SUBMIT BATCH
+===================================================== */
 
 async function submitBatch() {
 
   const eventName =
-    document.getElementById("eventName").value.trim();
+    document
+      .getElementById("eventName")
+      .value
+      .trim();
+
 
   const name =
-    document.getElementById("name").value.trim();
+    document
+      .getElementById("name")
+      .value
+      .trim();
+
 
   const mobile =
-    document.getElementById("mobile").value.trim();
+    document
+      .getElementById("mobile")
+      .value
+      .trim();
+
 
   const staff =
-    document.getElementById("staff").value.trim();
+    document
+      .getElementById("staff")
+      .value
+      .trim();
 
 
   if (!eventName) {
@@ -574,6 +824,7 @@ async function submitBatch() {
     );
 
     return;
+
   }
 
 
@@ -585,6 +836,7 @@ async function submitBatch() {
     );
 
     return;
+
   }
 
 
@@ -596,22 +848,29 @@ async function submitBatch() {
     );
 
     return;
+
   }
 
 
   const payload = {
 
-    action: action,
+    action:
+      action,
 
-    eventName: eventName,
+    eventName:
+      eventName,
 
-    name: name,
+    name:
+      name,
 
-    mobile: mobile,
+    mobile:
+      mobile,
 
-    staff: staff,
+    staff:
+      staff,
 
-    walkies: walkies
+    walkies:
+      walkies
 
   };
 
@@ -624,25 +883,31 @@ async function submitBatch() {
 
   try {
 
-    await fetch(EXEC_URL, {
+    await fetch(
+      EXEC_URL,
+      {
 
-      method: "POST",
+        method: "POST",
 
-      mode: "no-cors",
+        mode: "no-cors",
 
-      headers: {
-        "Content-Type":
-          "text/plain;charset=utf-8"
-      },
+        headers: {
+          "Content-Type":
+            "text/plain;charset=utf-8"
+        },
 
-      body: JSON.stringify(payload)
+        body:
+          JSON.stringify(
+            payload
+          )
 
-    });
+      }
+    );
 
 
     showMessage(
       walkies.length +
-      " Walkie(s) sent successfully. Verify the Sheet.",
+      " Walkie(s) sent. Verify the Sheet.",
       "success"
     );
 
@@ -656,38 +921,44 @@ async function submitBatch() {
 
     console.error(error);
 
+
     showMessage(
       "Could not send batch. Please try again.",
       "error"
     );
+
   }
+
 }
 
 
-/* -------------------------
+/* =====================================================
    ENTER KEY
-------------------------- */
+===================================================== */
 
 document
   .getElementById("manualWalkie")
-  .addEventListener("keydown", function(e) {
+  .addEventListener(
+    "keydown",
+    function(e) {
 
-    if (e.key === "Enter") {
+      if (e.key === "Enter") {
 
-      addManualWalkie();
+        addManualWalkie();
+
+      }
 
     }
+  );
 
-  });
 
-
-/* -------------------------
+/* =====================================================
    START
-------------------------- */
+===================================================== */
 
 window.addEventListener(
   "load",
-  startScanner
+  startCamera
 );
 
 </script>
