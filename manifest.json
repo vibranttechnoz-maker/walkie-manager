@@ -1,0 +1,11 @@
+{
+  "name": "Walkie Scanner",
+  "short_name": "Walkie Scanner",
+  "description": "Walkie-talkie issue and return scanner",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#111827",
+  "background_color": "#f5f7fb",
+  "icons": []
+}
