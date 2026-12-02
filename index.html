@@ -554,7 +554,7 @@ button:disabled {
     Approved By <span class="required">*</span>
 </label>
 
-<select id="staff">
+<select id="staff" onchange="setApprovedBy(this)">
 
 <option value="">
     Loading Approved By names...
@@ -793,6 +793,7 @@ const EXEC_URL =
 
 let authToken = localStorage.getItem("walkieAuthToken") || "";
 let loggedInUser = null;
+let selectedApproverName = "";
 
 function authUrl(api, params = {}) {
     const q = new URLSearchParams();
@@ -863,6 +864,19 @@ async function logoutUser() {
     document.getElementById("pin").value = "";
     showLogin();
     setLoginStatus("Logged out.", "success");
+}
+
+function setApprovedBy(selectElement) {
+    try {
+        const option = selectElement.options[selectElement.selectedIndex];
+        const visibleName = option ? String(option.textContent || "").trim() : "";
+        const actualValue = option ? String(option.value || "").trim() : "";
+        selectedApproverName = actualValue || visibleName;
+        console.log("Approved By selected:", selectedApproverName);
+    } catch (e) {
+        selectedApproverName = "";
+        console.error("Approved By selection error:", e);
+    }
 }
 
 function updateUserBadge() {
@@ -2304,7 +2318,8 @@ async function submitBatch() {
         staffSelect.options[staffSelect.selectedIndex];
 
     const staff =
-        (staffSelect.value ||
+        (selectedApproverName ||
+         (selectedOption ? selectedOption.value : "") ||
          (selectedOption ? selectedOption.textContent : ""))
         .trim();
 
@@ -2647,6 +2662,9 @@ async function submitBatch() {
             )
             .value =
             "";
+
+        selectedApproverName = "";
+        document.getElementById("staff").selectedIndex = 0;
 
 
         if (
