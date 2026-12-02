@@ -2673,7 +2673,41 @@ async function submitBatch() {
         status.className =
             "status success";
 
-        prepareWhatsAppData(result);
+        /* -------------------------------------------------------
+           PREPARE WHATSAPP DATA BEFORE CLEARING FORM STATE
+           Apps Script response contains the success message, but the
+           mobile/name/event values needed for WhatsApp are already
+           available in the form (ISSUE) or returnDetails (RETURN).
+        ------------------------------------------------------- */
+
+        const whatsappPayload = {
+            action: action,
+            eventName: action === "ISSUE" ? eventName : "",
+            name: action === "ISSUE" ? name : "",
+            mobile: action === "ISSUE" ? mobile : "",
+            walkies: walkies.slice(),
+            handoverId: "",
+            approvedBy: staff,
+            operator: localStorage.getItem("walkie_user_name") || ""
+        };
+
+        /* For RETURN, take the original holder details BEFORE return
+           clears returnDetails. All returned walkies in a batch normally
+           belong to the same active handover. */
+        if (action === "RETURN") {
+            const firstValidReturn = walkies
+                .map(function(id) { return returnDetails[id]; })
+                .find(function(item) { return item && !item.error; });
+
+            if (firstValidReturn) {
+                whatsappPayload.eventName = firstValidReturn.eventName || "";
+                whatsappPayload.name = firstValidReturn.name || "";
+                whatsappPayload.mobile = firstValidReturn.mobile || "";
+                whatsappPayload.handoverId = firstValidReturn.handoverId || "";
+            }
+        }
+
+        prepareWhatsAppData(whatsappPayload);
 
 
         walkies =
