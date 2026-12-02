@@ -799,6 +799,16 @@ Submit Batch
 Ready.
 </div>
 
+<div id="whatsappBox" style="display:none; margin-top:12px;">
+<button
+    type="button"
+    class="secondary"
+    id="whatsappBtn"
+    onclick="sendWhatsApp()">
+📲 Send WhatsApp Confirmation
+</button>
+</div>
+
 </div>
 
 
@@ -832,6 +842,8 @@ let stream = null;
 
 let scanning = false;
 
+let lastWhatsAppData = null;
+
 
 /* =========================================================
    SET ACTION
@@ -840,6 +852,10 @@ let scanning = false;
 function setAction(newAction) {
 
     action = newAction;
+
+    lastWhatsAppData = null;
+    const whatsappBox = document.getElementById("whatsappBox");
+    if (whatsappBox) whatsappBox.style.display = "none";
 
     const issueBtn =
         document.getElementById("issueBtn");
@@ -2655,6 +2671,8 @@ async function submitBatch() {
         status.className =
             "status success";
 
+        prepareWhatsAppData(result);
+
 
         walkies =
             [];
@@ -2723,6 +2741,96 @@ async function submitBatch() {
 
 }
 
+
+/* =========================================================
+   WHATSAPP CONFIRMATION
+========================================================= */
+
+function prepareWhatsAppData(result) {
+
+    let data = result && result.data ? result.data : result;
+
+    if (!data) return;
+
+    let phone = String(data.mobile || "").replace(/\D/g, "");
+
+    if (phone.length === 10) {
+        phone = "91" + phone;
+    }
+
+    let ids = Array.isArray(data.walkies)
+        ? data.walkies
+        : String(data.walkies || "").split(/[|,\s;\n]+/).filter(Boolean);
+
+    lastWhatsAppData = {
+        action: String(data.action || action).toUpperCase(),
+        eventName: data.eventName || "",
+        name: data.name || "",
+        mobile: phone,
+        walkies: ids,
+        handoverId: data.handoverId || "",
+        approvedBy: data.approvedBy || document.getElementById("staff").value || "",
+        operator: data.operator || localStorage.getItem("walkie_user_name") || ""
+    };
+
+    const box = document.getElementById("whatsappBox");
+    const btn = document.getElementById("whatsappBtn");
+
+    if (box && btn && phone.length >= 10) {
+        btn.textContent = lastWhatsAppData.action === "RETURN"
+            ? "📲 Send WhatsApp Return Confirmation"
+            : "📲 Send WhatsApp Issue Confirmation";
+        box.style.display = "block";
+    }
+}
+
+function sendWhatsApp() {
+
+    if (!lastWhatsAppData || !lastWhatsAppData.mobile) {
+        setStatus("❌ WhatsApp number is not available.", "error");
+        return;
+    }
+
+    const d = lastWhatsAppData;
+    const isReturn = d.action === "RETURN";
+
+    let message = isReturn
+        ? "*Vibrant Technoz – Walkie Talkie Return Confirmation*\\n\\n"
+        : "*Vibrant Technoz – Walkie Talkie Issue Confirmation*\\n\\n";
+
+    if (d.eventName) message += "Event: " + d.eventName + "\\n";
+    if (d.name) message += "Name: " + d.name + "\\n";
+    message += "\\n";
+
+    message += isReturn ? "*Walkies Returned:*\\n" : "*Walkies Issued:*\\n";
+    d.walkies.forEach(function(id) {
+        message += "• " + id + "\\n";
+    });
+
+    if (isReturn && returnDetails) {
+        const outstanding = Object.keys(returnDetails).filter(function(id) {
+            return returnDetails[id] && !returnDetails[id].error;
+        });
+        // The outstanding list is calculated from the original active handover
+        // only when the current form contained a partial return.
+        if (outstanding.length) {
+            message += "\\nReturned in this transaction: " + outstanding.length + " walkie(s).\\n";
+        }
+    }
+
+    if (d.handoverId) message += "\\nHandover ID: " + d.handoverId + "\\n";
+    if (d.approvedBy) message += "Approved By: " + d.approvedBy + "\\n";
+    if (d.operator) message += (isReturn ? "Returned By: " : "Issued By: ") + d.operator + "\\n";
+
+    if (isReturn) {
+        message += "\\nThank you.";
+    } else {
+        message += "\\nPlease return all issued walkies after the event.";
+    }
+
+    const url = "https://wa.me/" + d.mobile + "?text=" + encodeURIComponent(message);
+    window.open(url, "_blank");
+}
 
 /* =========================================================
    PAGE LOAD
