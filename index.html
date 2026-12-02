@@ -1154,83 +1154,95 @@ async function loadEvents() {
 async function loadStaff() {
 
     const staffSelect =
-        document.getElementById(
-            "staff"
-        );
-
+        document.getElementById("staff");
 
     staffSelect.innerHTML =
         '<option value="">Loading Approved By names...</option>';
 
-
     try {
 
-        const response =
-            await fetch(
-                authUrl("approvers"),
-                {
-                    method: "GET",
-                    mode: "cors",
-                    cache: "no-store"
-                }
-            );
+        if (!authToken) {
+            staffSelect.innerHTML =
+                '<option value="">Login required</option>';
+            return;
+        }
 
+        const result = await apiGet("approvers");
 
-        const result =
-            await response.json();
-
+        console.log("Approvers API response:", result);
 
         if (!result.success) {
 
             staffSelect.innerHTML =
                 '<option value="">Unable to load names</option>';
 
-            console.error(
-                result.message
-            );
-
+            console.error(result.message);
             return;
-
         }
-
 
         staffSelect.innerHTML =
             '<option value="">Select Approved By</option>';
 
+        const approvers =
+            Array.isArray(result.approvers)
+                ? result.approvers
+                : [];
 
-        if (
-            !result.approvers ||
-            result.approvers.length === 0
-        ) {
+        if (approvers.length === 0) {
 
             staffSelect.innerHTML =
-                '<option value="">No active names</option>';
+                '<option value="">No authorized approvers</option>';
 
             return;
-
         }
 
+        approvers.forEach(function(person) {
 
-        result.approvers.forEach(
-            function(name) {
+            /*
+             * The authenticated Apps Script API returns approvers
+             * as objects. Convert each object into the actual
+             * display name before putting it into the dropdown.
+             */
+            let personName = "";
+            let personId = "";
 
-                const option =
-                    document.createElement(
-                        "option"
-                    );
+            if (typeof person === "string") {
+                personName = person.trim();
+                personId = personName;
+            } else if (person && typeof person === "object") {
+                personName = String(
+                    person.name ??
+                    person.Name ??
+                    person.userName ??
+                    person.fullName ??
+                    person["User Name"] ??
+                    person["Name"] ??
+                    ""
+                ).trim();
 
-                option.value =
-                    name;
-
-                option.textContent =
-                    name;
-
-                staffSelect.appendChild(
-                    option
-                );
-
+                personId = String(
+                    person.userId ??
+                    person.userID ??
+                    person.id ??
+                    person["User ID"] ??
+                    personName
+                ).trim();
             }
-        );
+
+            if (!personName) {
+                console.warn("Skipping approver without a name:", person);
+                return;
+            }
+
+            const option =
+                document.createElement("option");
+
+            option.value = personName;
+            option.textContent = personName;
+            option.dataset.userId = personId;
+
+            staffSelect.appendChild(option);
+        });
 
     }
 
@@ -1243,11 +1255,9 @@ async function loadStaff() {
 
         staffSelect.innerHTML =
             '<option value="">Unable to load names</option>';
-
     }
 
 }
-
 
 /* =========================================================
    RETURN DETAILS
