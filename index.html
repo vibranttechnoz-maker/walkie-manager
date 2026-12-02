@@ -457,6 +457,23 @@ button:disabled {
   .outstanding-table .mobile-col { display:none; }
 }
 
+
+.metric-box{
+    background:#f6f7f9;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    padding:12px;
+    min-width:0;
+}
+.metric-label{font-size:12px;color:#666;margin-bottom:4px;}
+.metric-value{font-size:22px;font-weight:800;}
+.closed-badge{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:999px;background:#f3f4f6;font-size:12px;font-weight:700;}
+@media (max-width:700px){
+    #dashboardMetrics{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+    #eventReportSummary .metric-box{padding:9px;}
+    #eventReportSummary .metric-value{font-size:18px;}
+}
+
 </style>
 
 </head>
@@ -497,6 +514,47 @@ button:disabled {
 <h1>Vibrant Technoz Walkie Manager</h1>
 
 <div id="loggedUser" class="logged-user"></div>
+
+<!-- =====================================================
+     DASHBOARD & REPORTS
+====================================================== -->
+<div class="card" id="dashboardCard">
+    <div class="event-tools-title">Dashboard & Reports</div>
+    <div class="event-tools-note">
+        Live operational summary. Reporting is read-only and does not change your sheets.
+    </div>
+
+    <div id="dashboardMetrics" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px;">
+        <div class="metric-box"><div class="metric-label">Total Walkies</div><div id="mTotal" class="metric-value">—</div></div>
+        <div class="metric-box"><div class="metric-label">Available</div><div id="mAvailable" class="metric-value">—</div></div>
+        <div class="metric-box"><div class="metric-label">Currently Issued</div><div id="mIssued" class="metric-value">—</div></div>
+        <div class="metric-box"><div class="metric-label">Outstanding</div><div id="mOutstanding" class="metric-value">—</div></div>
+        <div class="metric-box"><div class="metric-label">Issued Today</div><div id="mIssuedToday" class="metric-value">—</div></div>
+        <div class="metric-box"><div class="metric-label">Returned Today</div><div id="mReturnedToday" class="metric-value">—</div></div>
+        <div class="metric-box"><div class="metric-label">People Pending</div><div id="mPeoplePending" class="metric-value">—</div></div>
+        <div class="metric-box"><div class="metric-label">Active / Closed Events</div><div id="mEvents" class="metric-value">—</div></div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+        <button type="button" class="secondary" onclick="loadDashboard()">🔄 Refresh Dashboard</button>
+    </div>
+
+    <div style="margin-top:18px;">
+        <label for="reportEventName"><strong>Event Report</strong></label>
+        <div class="event-tools-row" style="margin-top:8px;">
+            <div class="form-group" style="flex:1;">
+                <select id="reportEventName" onchange="loadEventReport()">
+                    <option value="">Select Event</option>
+                </select>
+            </div>
+            <button type="button" class="secondary" onclick="loadEventReport()">📊 View Report</button>
+        </div>
+        <div id="eventReportSummary" style="display:none;"></div>
+    </div>
+
+    <div id="dashboardStatus" class="status" style="margin-top:12px;"></div>
+</div>
+
 
 <div style="display:flex; justify-content:flex-end; margin-bottom:18px;">
 <button type="button" class="secondary" onclick="logoutUserFromPage()" style="width:auto; min-width:110px; padding:12px 22px;">Logout</button>
@@ -1105,6 +1163,7 @@ async function loginUserFromPage() {
         showApp();
         await loadEvents();
         await loadEventControlList();
+        await loadDashboard();
         await loadStaff();
         setAction("ISSUE");
         renderWalkies();
@@ -1146,6 +1205,7 @@ async function validateSession() {
         showApp();
         await loadEvents();
         await loadEventControlList();
+        await loadDashboard();
         await loadStaff();
         setAction("ISSUE");
         renderWalkies();
@@ -1179,6 +1239,140 @@ async function logoutUserFromPage() {
     showLogin();
 }
 
+
+
+
+/* =========================================================
+   DASHBOARD & REPORTS
+========================================================= */
+
+async function loadDashboard() {
+    const status = document.getElementById("dashboardStatus");
+    if (status) {
+        status.textContent = "⏳ Loading dashboard...";
+        status.className = "status";
+    }
+
+    try {
+        const response = await fetch(
+            EXEC_URL + "?api=dashboard&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
+            { method: "GET", mode: "cors", cache: "no-store" }
+        );
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || "Unable to load dashboard.");
+
+        const m = result.metrics || {};
+        document.getElementById("mTotal").textContent = m.totalWalkies ?? 0;
+        document.getElementById("mAvailable").textContent = m.available ?? 0;
+        document.getElementById("mIssued").textContent = m.issued ?? 0;
+        document.getElementById("mOutstanding").textContent = m.outstanding ?? 0;
+        document.getElementById("mIssuedToday").textContent = m.issuedToday ?? 0;
+        document.getElementById("mReturnedToday").textContent = m.returnedToday ?? 0;
+        document.getElementById("mPeoplePending").textContent = m.outstandingPeople ?? 0;
+        document.getElementById("mEvents").textContent = (m.activeEvents ?? 0) + " / " + (m.closedEvents ?? 0);
+
+        const reportSelect = document.getElementById("reportEventName");
+        if (reportSelect) {
+            const current = reportSelect.value;
+            reportSelect.innerHTML = '<option value="">Select Event</option>';
+            (result.events || []).forEach(function(ev) {
+                const option = document.createElement("option");
+                option.value = ev.name;
+                option.textContent = ev.name + (String(ev.status).toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+                reportSelect.appendChild(option);
+            });
+            if (current) reportSelect.value = current;
+        }
+
+        if (status) {
+            status.textContent = "✅ Dashboard updated.";
+            status.className = "status success";
+        }
+    } catch (error) {
+        console.error("Dashboard error:", error);
+        if (status) {
+            status.textContent = "❌ " + error.message;
+            status.className = "status error";
+        }
+    }
+}
+
+async function loadEventReport() {
+    const select = document.getElementById("reportEventName");
+    const box = document.getElementById("eventReportSummary");
+    if (!select || !box) return;
+
+    if (!select.value) {
+        box.style.display = "none";
+        return;
+    }
+
+    box.style.display = "block";
+    box.innerHTML = '<div class="status">⏳ Loading event report...</div>';
+
+    try {
+        const response = await fetch(
+            EXEC_URL + "?api=eventReport&eventName=" + encodeURIComponent(select.value) +
+            "&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
+            { method: "GET", mode: "cors", cache: "no-store" }
+        );
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || "Unable to load event report.");
+
+        const r = result.report || {};
+        const statusText = String(r.status || "").toUpperCase();
+        const rate = Number(r.returnRate || 0);
+
+        let html = `
+            <div style="margin-top:10px;padding:14px;border:1px solid #e5e7eb;border-radius:12px;">
+                <div style="font-size:18px;font-weight:700;">
+                    ${escapeHtml(r.event || select.value)}
+                    ${statusText === "CLOSED" ? '<span class="closed-badge">🔒 CLOSED</span>' : ''}
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px;">
+                    <div class="metric-box"><div class="metric-label">Issued</div><div class="metric-value">${r.issued ?? 0}</div></div>
+                    <div class="metric-box"><div class="metric-label">Returned</div><div class="metric-value">${r.returned ?? 0}</div></div>
+                    <div class="metric-box"><div class="metric-label">Outstanding</div><div class="metric-value">${r.outstanding ?? 0}</div></div>
+                    <div class="metric-box"><div class="metric-label">Return Rate</div><div class="metric-value">${rate}%</div></div>
+                </div>
+
+                <div style="margin-top:12px;">
+                    <strong>Pending People:</strong> ${r.people ?? 0}
+                </div>
+        `;
+
+        if (r.outstandingPeople && r.outstandingPeople.length) {
+            html += `
+                <div style="overflow:auto;margin-top:10px;">
+                    <table class="outstanding-table">
+                        <thead><tr><th>Person</th><th>Mobile</th><th>Pending Walkies</th></tr></thead>
+                        <tbody>
+            `;
+            r.outstandingPeople.forEach(function(p) {
+                const phone = String(p.mobile || "").replace(/\D/g, "");
+                const displayPhone = phone.length === 10 ? "+91 " + phone : (p.mobile || "—");
+                html += `<tr>
+                    <td><strong>${escapeHtml(p.name || "Unknown")}</strong></td>
+                    <td>${escapeHtml(displayPhone)}</td>
+                    <td>${(p.walkies || []).map(escapeHtml).join(", ")}</td>
+                </tr>`;
+            });
+            html += '</tbody></table></div>';
+        } else {
+            html += '<div class="outstanding-empty" style="margin-top:12px;">✓ No outstanding walkies for this event.</div>';
+        }
+
+        if (statusText === "CLOSED" && r.closedAt) {
+            html += `<div style="margin-top:10px;font-size:13px;">Closed by: <strong>${escapeHtml(r.closedBy || "—")}</strong></div>`;
+        }
+
+        html += '</div>';
+        box.innerHTML = html;
+    } catch (error) {
+        box.innerHTML = '<div class="status error">❌ ' + escapeHtml(error.message) + '</div>';
+    }
+}
 
 
 /* =========================================================
