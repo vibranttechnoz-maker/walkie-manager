@@ -1241,6 +1241,9 @@ async function loadStaff() {
             option.textContent = personName;
             option.dataset.userId = personId;
 
+            /* Keep the visible name and submitted value identical. */
+            option.setAttribute("data-approver-name", personName);
+
             staffSelect.appendChild(option);
         });
 
@@ -2289,11 +2292,20 @@ async function submitBatch() {
         .trim();
 
 
+    const staffSelect =
+        document.getElementById("staff");
+
+    /*
+     * On some mobile browsers, a dynamically populated SELECT can
+     * visually show the selected text while .value is temporarily
+     * empty. Use the selected option text as a safe fallback.
+     */
+    const selectedOption =
+        staffSelect.options[staffSelect.selectedIndex];
+
     const staff =
-        document.getElementById(
-            "staff"
-        )
-        .value
+        (staffSelect.value ||
+         (selectedOption ? selectedOption.textContent : ""))
         .trim();
 
 
