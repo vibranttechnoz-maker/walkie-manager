@@ -516,7 +516,7 @@ button:disabled {
         <button type="button" class="secondary" onclick="loadOutstanding()">
             🔄 Refresh Outstanding
         </button>
-        <button type="button" class="primary" id="closeEventBtn" onclick="closeSelectedEvent()" style="display:none;">
+        <button type="button" class="primary" id="closeEventBtn" onclick="toggleSelectedEventStatus()" style="display:none;">
             🔒 Close Event
         </button>
     </div>
@@ -1219,11 +1219,63 @@ function updateEventCloseButton() {
     const selected = select.options[select.selectedIndex];
     const status = selected ? String(selected.dataset.status || "").toUpperCase() : "";
 
-    if (role === "ADMIN" && select.value && status !== "CLOSED") {
+    if (role === "ADMIN" && select.value) {
         btn.style.display = "inline-block";
         btn.disabled = false;
+        if (status === "CLOSED") {
+            btn.textContent = "🔓 Reopen Event";
+            btn.className = "secondary";
+        } else {
+            btn.textContent = "🔒 Close Event";
+            btn.className = "primary";
+        }
     } else {
         btn.style.display = "none";
+    }
+}
+
+async function toggleSelectedEventStatus() {
+    const select = document.getElementById("controlEventName");
+    const selected = select && select.options[select.selectedIndex];
+    const status = selected ? String(selected.dataset.status || "").toUpperCase() : "";
+    if (status === "CLOSED") return reopenSelectedEvent();
+    return closeSelectedEvent();
+}
+
+async function reopenSelectedEvent() {
+    const select = document.getElementById("controlEventName");
+    const btn = document.getElementById("closeEventBtn");
+    const statusBox = document.getElementById("eventControlStatus");
+    if (!select || !select.value) {
+        statusBox.textContent = "❌ Please select an event.";
+        statusBox.className = "status error";
+        return;
+    }
+    const eventName = select.value;
+    if (!window.confirm("Reopen event: " + eventName + "?\n\nThe event will become active again. Existing transactions and return history will not be changed.")) return;
+    btn.disabled = true;
+    statusBox.textContent = "⏳ Reopening event...";
+    statusBox.className = "status";
+    try {
+        const response = await fetch(
+            EXEC_URL + "?api=reopenEvent&eventName=" + encodeURIComponent(eventName) +
+            "&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
+            { method: "GET", mode: "cors", cache: "no-store" }
+        );
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || "Could not reopen event.");
+        statusBox.textContent = "✅ " + result.message;
+        statusBox.className = "status success";
+        await loadEvents();
+        await loadEventControlList();
+        select.value = eventName;
+        await loadOutstanding();
+        updateEventCloseButton();
+    } catch (error) {
+        console.error("Reopen event error:", error);
+        statusBox.textContent = "❌ " + error.message;
+        statusBox.className = "status error";
+        btn.disabled = false;
     }
 }
 
