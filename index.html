@@ -427,6 +427,31 @@ button:disabled {
 #appContainer { display:none; }
 .logged-user { text-align:center; color:#555; margin:-8px 0 16px; font-size:14px; }
 
+
+
+/* =========================================================
+   EVENT CONTROL / OUTSTANDING REMINDERS
+========================================================= */
+.event-tools { margin-top: 18px; }
+.event-tools-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+.event-tools-note { font-size: 13px; color: #666; margin-bottom: 14px; }
+.event-tools-row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
+.event-tools-row .form-group { flex:1; min-width:220px; margin-bottom:0; }
+.event-tools-row button { width:auto; min-width:140px; }
+.event-summary { margin-top:14px; padding:12px; border-radius:10px; background:#f8fafc; border:1px solid #d9dee5; }
+.event-summary strong { font-weight:700; }
+.outstanding-table { width:100%; border-collapse:collapse; margin-top:12px; font-size:14px; }
+.outstanding-table th, .outstanding-table td { padding:10px 8px; border-bottom:1px solid #e5e7eb; text-align:left; vertical-align:top; }
+.outstanding-table th { font-size:12px; color:#666; text-transform:uppercase; letter-spacing:.03em; }
+.reminder-btn { width:auto !important; min-width:130px !important; padding:8px 12px !important; }
+.closed-badge { display:inline-block; padding:4px 8px; border-radius:999px; background:#eef2f7; font-size:12px; font-weight:700; }
+.outstanding-empty { padding:12px 0; color:#16803c; font-weight:600; }
+@media (max-width: 600px) {
+  .outstanding-table { font-size:13px; }
+  .outstanding-table th, .outstanding-table td { padding:8px 5px; }
+  .outstanding-table .mobile-col { display:none; }
+}
+
 </style>
 
 </head>
@@ -471,6 +496,35 @@ button:disabled {
 <div style="display:flex; justify-content:flex-end; margin-bottom:18px;">
 <button type="button" class="secondary" onclick="logoutUserFromPage()" style="width:auto; min-width:110px; padding:12px 22px;">Logout</button>
 </div>
+
+<!-- =====================================================
+     EVENT CONTROL / OUTSTANDING WALKIES
+====================================================== -->
+<div class="card event-tools" id="eventToolsCard">
+    <div class="event-tools-title">Event Control & Outstanding Walkies</div>
+    <div class="event-tools-note">
+        Close an event only after operations are finished. Late returns remain allowed.
+    </div>
+
+    <div class="event-tools-row">
+        <div class="form-group">
+            <label for="controlEventName">Event</label>
+            <select id="controlEventName" onchange="updateEventCloseButton(); loadOutstanding();">
+                <option value="">Loading events...</option>
+            </select>
+        </div>
+        <button type="button" class="secondary" onclick="loadOutstanding()">
+            🔄 Refresh Outstanding
+        </button>
+        <button type="button" class="primary" id="closeEventBtn" onclick="closeSelectedEvent()" style="display:none;">
+            🔒 Close Event
+        </button>
+    </div>
+
+    <div id="eventControlStatus" class="status" style="margin-top:12px;"></div>
+    <div id="outstandingSummary" class="event-summary" style="display:none;"></div>
+</div>
+
 
 
 <!-- ACTION -->
@@ -1041,6 +1095,7 @@ async function loginUserFromPage() {
 
         showApp();
         await loadEvents();
+        await loadEventControlList();
         await loadStaff();
         setAction("ISSUE");
         renderWalkies();
@@ -1081,6 +1136,7 @@ async function validateSession() {
 
         showApp();
         await loadEvents();
+        await loadEventControlList();
         await loadStaff();
         setAction("ISSUE");
         renderWalkies();
@@ -1112,6 +1168,223 @@ async function logoutUserFromPage() {
     document.getElementById("loginPin").value = "";
     document.getElementById("loginStatus").textContent = "";
     showLogin();
+}
+
+
+
+/* =========================================================
+   EVENT CONTROL / OUTSTANDING WALKIES
+========================================================= */
+
+async function loadEventControlList() {
+    const select = document.getElementById("controlEventName");
+    const closeBtn = document.getElementById("closeEventBtn");
+    if (!select) return;
+
+    select.innerHTML = '<option value="">Loading events...</option>';
+
+    try {
+        const response = await fetch(
+            EXEC_URL + "?api=eventList&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
+            { method: "GET", mode: "cors", cache: "no-store" }
+        );
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || "Unable to load events.");
+
+        select.innerHTML = '<option value="">Select Event</option>';
+        (result.events || []).forEach(function(ev) {
+            const option = document.createElement("option");
+            option.value = ev.name;
+            option.textContent = ev.name + (String(ev.status).toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+            option.dataset.status = String(ev.status || "ACTIVE").toUpperCase();
+            select.appendChild(option);
+        });
+
+        updateEventCloseButton();
+    } catch (error) {
+        console.error("Event control loading error:", error);
+        select.innerHTML = '<option value="">Unable to load events</option>';
+        if (closeBtn) closeBtn.style.display = "none";
+    }
+}
+
+function updateEventCloseButton() {
+    const select = document.getElementById("controlEventName");
+    const btn = document.getElementById("closeEventBtn");
+    if (!select || !btn) return;
+
+    const role = String(localStorage.getItem("walkie_user_role") || "").toUpperCase();
+    const selected = select.options[select.selectedIndex];
+    const status = selected ? String(selected.dataset.status || "").toUpperCase() : "";
+
+    if (role === "ADMIN" && select.value && status !== "CLOSED") {
+        btn.style.display = "inline-block";
+        btn.disabled = false;
+    } else {
+        btn.style.display = "none";
+    }
+}
+
+async function closeSelectedEvent() {
+    const select = document.getElementById("controlEventName");
+    const btn = document.getElementById("closeEventBtn");
+    const statusBox = document.getElementById("eventControlStatus");
+    if (!select || !select.value) {
+        statusBox.textContent = "❌ Please select an event.";
+        statusBox.className = "status error";
+        return;
+    }
+
+    const eventName = select.value;
+    const outstanding = await fetchOutstandingData(eventName, true);
+    if (!outstanding) return;
+
+    const pendingPeople = (outstanding.people || []).length;
+    const pendingWalkies = Number(outstanding.totalWalkies || 0);
+    const warning = pendingWalkies
+        ? `\n\nThere are ${pendingWalkies} walkie(s) still outstanding with ${pendingPeople} person(s).\n\nThey can still be returned after the event is closed.`
+        : "\n\nAll issued walkies are currently returned.";
+
+    if (!window.confirm("Close event: " + eventName + "?" + warning)) return;
+
+    btn.disabled = true;
+    statusBox.textContent = "⏳ Closing event...";
+    statusBox.className = "status";
+
+    try {
+        const response = await fetch(
+            EXEC_URL + "?api=closeEvent&eventName=" + encodeURIComponent(eventName) +
+            "&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
+            { method: "GET", mode: "cors", cache: "no-store" }
+        );
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || "Could not close event.");
+
+        statusBox.textContent = "✅ " + result.message;
+        statusBox.className = "status success";
+        await loadEvents();
+        await loadEventControlList();
+        select.value = eventName;
+        // Closed events remain available in the event-control list for reminders.
+        await loadOutstanding();
+        updateEventCloseButton();
+    } catch (error) {
+        console.error("Close event error:", error);
+        statusBox.textContent = "❌ " + error.message;
+        statusBox.className = "status error";
+        btn.disabled = false;
+    }
+}
+
+async function fetchOutstandingData(eventName, silent) {
+    const token = localStorage.getItem("walkie_token") || "";
+    if (!eventName) return null;
+    try {
+        const response = await fetch(
+            EXEC_URL + "?api=outstanding&eventName=" + encodeURIComponent(eventName) +
+            "&token=" + encodeURIComponent(token),
+            { method: "GET", mode: "cors", cache: "no-store" }
+        );
+        const result = await response.json();
+        if (!result.success) throw new Error(result.message || "Unable to load outstanding walkies.");
+        return result;
+    } catch (error) {
+        if (!silent) {
+            const box = document.getElementById("eventControlStatus");
+            box.textContent = "❌ " + error.message;
+            box.className = "status error";
+        }
+        return null;
+    }
+}
+
+async function loadOutstanding() {
+    const select = document.getElementById("controlEventName");
+    const summary = document.getElementById("outstandingSummary");
+    const statusBox = document.getElementById("eventControlStatus");
+    if (!select || !summary) return;
+
+    if (!select.value) {
+        summary.style.display = "none";
+        statusBox.textContent = "❌ Please select an event.";
+        statusBox.className = "status error";
+        return;
+    }
+
+    statusBox.textContent = "⏳ Loading outstanding walkies...";
+    statusBox.className = "status";
+
+    const result = await fetchOutstandingData(select.value, false);
+    if (!result) return;
+
+    const people = result.people || [];
+    const totalWalkies = Number(result.totalWalkies || 0);
+    const isClosed = String(result.status || "").toUpperCase() === "CLOSED";
+
+    let html = `
+        <div><strong>${escapeHtml(result.event || select.value)}</strong>
+        ${isClosed ? '<span class="closed-badge">🔒 CLOSED</span>' : ''}</div>
+        <div style="margin-top:6px;">${totalWalkies} walkie(s) outstanding with ${people.length} person(s).</div>
+    `;
+
+    if (!people.length) {
+        html += '<div class="outstanding-empty">✓ No outstanding walkies. All issued walkies have been returned.</div>';
+    } else {
+        html += '<table class="outstanding-table"><thead><tr><th>Person</th><th class="mobile-col">Mobile</th><th>Pending Walkies</th><th>Action</th></tr></thead><tbody>';
+        people.forEach(function(person, index) {
+            const phone = String(person.mobile || "").replace(/\D/g, "");
+            const displayPhone = phone.length === 10 ? "+91 " + phone : (person.mobile || "—");
+            const ids = (person.walkies || []).map(escapeHtml).join(", ");
+            html += `
+                <tr>
+                    <td><strong>${escapeHtml(person.name || "Unknown")}</strong></td>
+                    <td class="mobile-col">${escapeHtml(displayPhone)}</td>
+                    <td>${ids}</td>
+                    <td>
+                        <button type="button" class="secondary reminder-btn"
+                            onclick="sendReturnReminder(${index})">
+                            📲 Send Reminder
+                        </button>
+                    </td>
+                </tr>
+            `;
+        });
+        html += '</tbody></table>';
+    }
+
+    summary.innerHTML = html;
+    summary.style.display = "block";
+    statusBox.textContent = "✅ Outstanding list updated.";
+    statusBox.className = "status success";
+
+    // Keep the raw data available for the reminder buttons.
+    window.currentOutstandingPeople = people;
+    window.currentOutstandingEvent = result.event || select.value;
+}
+
+function sendReturnReminder(index) {
+    const people = window.currentOutstandingPeople || [];
+    const person = people[index];
+    if (!person) return;
+
+    let phone = String(person.mobile || "").replace(/\D/g, "");
+    if (phone.length === 10) phone = "91" + phone;
+    if (phone.length < 12) {
+        setStatus("❌ WhatsApp number is missing or invalid for " + (person.name || "this person") + ".", "error");
+        return;
+    }
+
+    const eventName = window.currentOutstandingEvent || "";
+    const ids = person.walkies || [];
+    const message =
+        "*Vibrant Technoz – Walkie Talkie Return Reminder*\n\n" +
+        (eventName ? "Event: " + eventName + "\n" : "") +
+        (person.name ? "Name: " + person.name + "\n" : "") +
+        "\n*Walkies Pending Return:*\n" +
+        ids.map(function(id) { return "• " + id; }).join("\n") +
+        "\n\nPlease return the above walkie talkie(s) to Vibrant Technoz at the earliest.\n\nThank you.";
+
+    window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(message), "_blank");
 }
 
 /* =========================================================
