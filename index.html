@@ -799,10 +799,12 @@ Submit Batch
 Ready.
 </div>
 
-<div id="whatsappBox" style="display:none; margin-top:12px;">
+<div id="whatsappBox" style="display:none; margin-top:16px; padding:14px; border:1px solid #d9dee5; border-radius:14px; background:#f8fafc;">
+<div style="font-weight:700; margin-bottom:8px;">WhatsApp Confirmation</div>
+<div id="whatsappInfo" style="font-size:14px; color:#666; margin-bottom:10px;">Confirmation is ready.</div>
 <button
     type="button"
-    class="secondary"
+    class="primary"
     id="whatsappBtn"
     onclick="sendWhatsApp()">
 📲 Send WhatsApp Confirmation
@@ -2748,39 +2750,67 @@ async function submitBatch() {
 
 function prepareWhatsAppData(result) {
 
-    let data = result && result.data ? result.data : result;
+    try {
+        let data = result && result.data ? result.data : result;
 
-    if (!data) return;
+        if (!data) {
+            console.error("WhatsApp: no transaction data returned", result);
+            return;
+        }
 
-    let phone = String(data.mobile || "").replace(/\D/g, "");
+        let phone = String(data.mobile || "").replace(/\D/g, "");
 
-    if (phone.length === 10) {
-        phone = "91" + phone;
-    }
+        if (phone.length === 10) {
+            phone = "91" + phone;
+        }
 
-    let ids = Array.isArray(data.walkies)
-        ? data.walkies
-        : String(data.walkies || "").split(/[|,\s;\n]+/).filter(Boolean);
+        let ids = Array.isArray(data.walkies)
+            ? data.walkies
+            : String(data.walkies || "").split(/[|,\s;\n]+/).filter(Boolean);
 
-    lastWhatsAppData = {
-        action: String(data.action || action).toUpperCase(),
-        eventName: data.eventName || "",
-        name: data.name || "",
-        mobile: phone,
-        walkies: ids,
-        handoverId: data.handoverId || "",
-        approvedBy: data.approvedBy || document.getElementById("staff").value || "",
-        operator: data.operator || localStorage.getItem("walkie_user_name") || ""
-    };
+        lastWhatsAppData = {
+            action: String(data.action || action).toUpperCase(),
+            eventName: data.eventName || "",
+            name: data.name || "",
+            mobile: phone,
+            walkies: ids,
+            handoverId: data.handoverId || "",
+            approvedBy: data.approvedBy || document.getElementById("staff").value || "",
+            operator: data.operator || localStorage.getItem("walkie_user_name") || ""
+        };
 
-    const box = document.getElementById("whatsappBox");
-    const btn = document.getElementById("whatsappBtn");
+        console.log("WhatsApp data prepared:", lastWhatsAppData);
 
-    if (box && btn && phone.length >= 10) {
+        const box = document.getElementById("whatsappBox");
+        const btn = document.getElementById("whatsappBtn");
+        const info = document.getElementById("whatsappInfo");
+
+        if (!box || !btn) {
+            console.error("WhatsApp UI elements not found.");
+            return;
+        }
+
         btn.textContent = lastWhatsAppData.action === "RETURN"
             ? "📲 Send WhatsApp Return Confirmation"
             : "📲 Send WhatsApp Issue Confirmation";
+
+        if (info) {
+            info.textContent = phone.length >= 10
+                ? "Confirmation ready for WhatsApp number: +" + phone
+                : "WhatsApp number is missing or invalid.";
+        }
+
+        // Always show the WhatsApp section after a successful transaction.
+        // This makes the result visible even if the mobile number is invalid.
         box.style.display = "block";
+
+        if (phone.length < 10) {
+            btn.disabled = true;
+        } else {
+            btn.disabled = false;
+        }
+    } catch (err) {
+        console.error("WhatsApp preparation error:", err, result);
     }
 }
 
@@ -2798,13 +2828,13 @@ function sendWhatsApp() {
         ? "*Vibrant Technoz – Walkie Talkie Return Confirmation*\\n\\n"
         : "*Vibrant Technoz – Walkie Talkie Issue Confirmation*\\n\\n";
 
-    if (d.eventName) message += "Event: " + d.eventName + "\\n";
-    if (d.name) message += "Name: " + d.name + "\\n";
-    message += "\\n";
+    if (d.eventName) message += "Event: " + d.eventName + "\n";
+    if (d.name) message += "Name: " + d.name + "\n";
+    message += "\n";
 
     message += isReturn ? "*Walkies Returned:*\\n" : "*Walkies Issued:*\\n";
     d.walkies.forEach(function(id) {
-        message += "• " + id + "\\n";
+        message += "• " + id + "\n";
     });
 
     if (isReturn && returnDetails) {
@@ -2818,9 +2848,9 @@ function sendWhatsApp() {
         }
     }
 
-    if (d.handoverId) message += "\\nHandover ID: " + d.handoverId + "\\n";
-    if (d.approvedBy) message += "Approved By: " + d.approvedBy + "\\n";
-    if (d.operator) message += (isReturn ? "Returned By: " : "Issued By: ") + d.operator + "\\n";
+    if (d.handoverId) message += "\\nHandover ID: " + d.handoverId + "\n";
+    if (d.approvedBy) message += "Approved By: " + d.approvedBy + "\n";
+    if (d.operator) message += (isReturn ? "Returned By: " : "Issued By: ") + d.operator + "\n";
 
     if (isReturn) {
         message += "\\nThank you.";
