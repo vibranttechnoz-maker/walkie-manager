@@ -1225,9 +1225,35 @@ async function loadStaff() {
             return;
         }
 
-        const approvers = Array.isArray(result.approvers)
+        const rawApprovers = Array.isArray(result.approvers)
             ? result.approvers
             : (Array.isArray(result.staff) ? result.staff : []);
+
+        // Apps Script can return approvers as objects. Convert each record
+        // to the actual person name before adding it to the dropdown.
+        const approvers = rawApprovers.map(function(item) {
+            if (typeof item === "string") {
+                return item.trim();
+            }
+
+            if (item && typeof item === "object") {
+                return String(
+                    item.name ||
+                    item.userName ||
+                    item.Name ||
+                    item.username ||
+                    item.displayName ||
+                    item.fullName ||
+                    item.id ||
+                    item.userId ||
+                    ""
+                ).trim();
+            }
+
+            return "";
+        }).filter(function(name, index, arr) {
+            return name && arr.indexOf(name) === index;
+        });
 
         staffSelect.innerHTML =
             '<option value="">Select Approved By</option>';
@@ -1239,10 +1265,16 @@ async function loadStaff() {
             staffSelect.appendChild(option);
         });
 
-        // If Apps Script returns the logged-in user's name, select it automatically.
-        const loggedInName = localStorage.getItem("walkie_user_name") || "";
-        if (loggedInName && approvers.indexOf(loggedInName) !== -1) {
-            staffSelect.value = loggedInName;
+        // Automatically select the logged-in user's name.
+        const loggedInName =
+            (localStorage.getItem("walkie_user_name") || "").trim();
+
+        const matchingName = approvers.find(function(name) {
+            return name.toLowerCase() === loggedInName.toLowerCase();
+        });
+
+        if (matchingName) {
+            staffSelect.value = matchingName;
         }
 
     } catch (error) {
@@ -1482,6 +1514,12 @@ async function loadReturnDetails() {
         "api",
         "current"
     );
+
+    params.append(
+        "token",
+        localStorage.getItem("walkie_token") || ""
+    );
+
 
     params.append(
         "walkies",
@@ -2527,7 +2565,7 @@ async function submitBatch() {
 
 
     params.append(
-        "staff",
+        "approvedBy",
         staff
     );
 
