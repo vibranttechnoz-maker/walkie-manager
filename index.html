@@ -1052,8 +1052,10 @@ function showApp() {
 
     const name = localStorage.getItem("walkie_user_name") || "";
     const role = localStorage.getItem("walkie_user_role") || "";
-    document.getElementById("loggedUser").textContent =
-        name ? `Logged in: ${name}${role ? " (" + role + ")" : ""}` : "";
+    document.getElementById("loggedUser").innerHTML = name
+        ? `<strong>👤 Logged in as: ${escapeHtml(name)}</strong>${role ? ` &nbsp;|&nbsp; <strong>Role: ${escapeHtml(role)}</strong>` : ""}`
+        : "";
+    updateEventCloseButton();
 }
 
 async function loginUserFromPage() {
@@ -1090,8 +1092,8 @@ async function loginUserFromPage() {
         }
 
         localStorage.setItem("walkie_token", result.token);
-        localStorage.setItem("walkie_user_name", result.name || result.userName || "");
-        localStorage.setItem("walkie_user_role", result.role || "");
+        localStorage.setItem("walkie_user_name", result.name || result.userName || (result.user && result.user.name) || "");
+        localStorage.setItem("walkie_user_role", result.role || (result.user && result.user.role) || "");
 
         showApp();
         await loadEvents();
@@ -1131,8 +1133,8 @@ async function validateSession() {
             return;
         }
 
-        if (result.name) localStorage.setItem("walkie_user_name", result.name);
-        if (result.role) localStorage.setItem("walkie_user_role", result.role);
+        if (result.name || (result.user && result.user.name)) localStorage.setItem("walkie_user_name", result.name || result.user.name);
+        if (result.role || (result.user && result.user.role)) localStorage.setItem("walkie_user_role", result.role || result.user.role);
 
         showApp();
         await loadEvents();
