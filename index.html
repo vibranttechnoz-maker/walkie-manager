@@ -444,8 +444,13 @@ button:disabled {
 .outstanding-table th, .outstanding-table td { padding:10px 8px; border-bottom:1px solid #e5e7eb; text-align:left; vertical-align:top; }
 .outstanding-table th { font-size:12px; color:#666; text-transform:uppercase; letter-spacing:.03em; }
 .reminder-btn { width:auto !important; min-width:130px !important; padding:8px 12px !important; }
-.closed-badge { display:inline-block; padding:4px 8px; border-radius:999px; background:#eef2f7; font-size:12px; font-weight:700; }
+.closed-badge { display:inline-block; padding:4px 8px; border-radius:999px; background:#eef2f7; font-size:12px; font-weight:700; margin-left:6px; }
 .outstanding-empty { padding:12px 0; color:#16803c; font-weight:600; }
+.outstanding-details-toggle { width:auto !important; min-width:150px !important; margin-top:12px; }
+.outstanding-details { margin-top:12px; }
+.outstanding-pagination { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; flex-wrap:wrap; }
+.outstanding-pagination button { width:auto !important; min-width:95px !important; padding:8px 12px !important; }
+.outstanding-page-info { font-size:13px; color:#666; text-align:center; flex:1; }
 @media (max-width: 600px) {
   .outstanding-table { font-size:13px; }
   .outstanding-table th, .outstanding-table td { padding:8px 5px; }
@@ -1375,8 +1380,32 @@ async function loadOutstanding() {
     const totalWalkies = Number(result.totalWalkies || 0);
     const isClosed = String(result.status || "").toUpperCase() === "CLOSED";
 
+    // Keep the complete result in memory; only 10 people are rendered at a time.
+    window.currentOutstandingPeople = people;
+    window.currentOutstandingEvent = result.event || select.value;
+    window.currentOutstandingPage = 1;
+    window.outstandingDetailsVisible = false;
+    window.outstandingPageSize = 10;
+    window.outstandingIsClosed = isClosed;
+    window.outstandingTotalWalkies = totalWalkies;
+
+    renderOutstandingSummary();
+
+    statusBox.textContent = "✅ Outstanding list updated.";
+    statusBox.className = "status success";
+}
+
+function renderOutstandingSummary() {
+    const summary = document.getElementById("outstandingSummary");
+    if (!summary) return;
+
+    const people = window.currentOutstandingPeople || [];
+    const totalWalkies = Number(window.outstandingTotalWalkies || 0);
+    const eventName = window.currentOutstandingEvent || "";
+    const isClosed = !!window.outstandingIsClosed;
+
     let html = `
-        <div><strong>${escapeHtml(result.event || select.value)}</strong>
+        <div><strong>${escapeHtml(eventName)}</strong>
         ${isClosed ? '<span class="closed-badge">🔒 CLOSED</span>' : ''}</div>
         <div style="margin-top:6px;">${totalWalkies} walkie(s) outstanding with ${people.length} person(s).</div>
     `;
@@ -1384,36 +1413,72 @@ async function loadOutstanding() {
     if (!people.length) {
         html += '<div class="outstanding-empty">✓ No outstanding walkies. All issued walkies have been returned.</div>';
     } else {
-        html += '<table class="outstanding-table"><thead><tr><th>Person</th><th class="mobile-col">Mobile</th><th>Pending Walkies</th><th>Action</th></tr></thead><tbody>';
-        people.forEach(function(person, index) {
-            const phone = String(person.mobile || "").replace(/\D/g, "");
-            const displayPhone = phone.length === 10 ? "+91 " + phone : (person.mobile || "—");
-            const ids = (person.walkies || []).map(escapeHtml).join(", ");
-            html += `
-                <tr>
-                    <td><strong>${escapeHtml(person.name || "Unknown")}</strong></td>
-                    <td class="mobile-col">${escapeHtml(displayPhone)}</td>
-                    <td>${ids}</td>
-                    <td>
-                        <button type="button" class="secondary reminder-btn"
-                            onclick="sendReturnReminder(${index})">
-                            📲 Send Reminder
-                        </button>
-                    </td>
-                </tr>
-            `;
-        });
-        html += '</tbody></table>';
+        html += '<button type="button" class="secondary outstanding-details-toggle" onclick="toggleOutstandingDetails()">' +
+            (window.outstandingDetailsVisible ? '🔼 Hide Details' : '🔽 View Outstanding Details') +
+            '</button>';
+
+        if (window.outstandingDetailsVisible) {
+            const pageSize = Number(window.outstandingPageSize || 10);
+            const totalPages = Math.max(1, Math.ceil(people.length / pageSize));
+            const page = Math.min(Math.max(1, Number(window.currentOutstandingPage || 1)), totalPages);
+            window.currentOutstandingPage = page;
+            const start = (page - 1) * pageSize;
+            const pagePeople = people.slice(start, start + pageSize);
+
+            html += '<div class="outstanding-details">';
+            html += '<table class="outstanding-table"><thead><tr><th>Person</th><th class="mobile-col">Mobile</th><th>Pending Walkies</th><th>Action</th></tr></thead><tbody>';
+            pagePeople.forEach(function(person, localIndex) {
+                const globalIndex = start + localIndex;
+                const phone = String(person.mobile || "").replace(/\D/g, "");
+                const displayPhone = phone.length === 10 ? "+91 " + phone : (person.mobile || "—");
+                const ids = (person.walkies || []).map(escapeHtml).join(", ");
+                html += `
+                    <tr>
+                        <td><strong>${escapeHtml(person.name || "Unknown")}</strong></td>
+                        <td class="mobile-col">${escapeHtml(displayPhone)}</td>
+                        <td>${ids}</td>
+                        <td>
+                            <button type="button" class="secondary reminder-btn"
+                                onclick="sendReturnReminder(${globalIndex})">
+                                📲 Send Reminder
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+            html += '</tbody></table>';
+
+            if (totalPages > 1) {
+                html += `
+                    <div class="outstanding-pagination">
+                        <button type="button" class="secondary" onclick="changeOutstandingPage(-1)" ${page === 1 ? 'disabled' : ''}>‹ Previous</button>
+                        <div class="outstanding-page-info">Page ${page} of ${totalPages} · ${people.length} people</div>
+                        <button type="button" class="secondary" onclick="changeOutstandingPage(1)" ${page === totalPages ? 'disabled' : ''}>Next ›</button>
+                    </div>
+                `;
+            }
+            html += '</div>';
+        }
     }
 
     summary.innerHTML = html;
     summary.style.display = "block";
-    statusBox.textContent = "✅ Outstanding list updated.";
-    statusBox.className = "status success";
+}
 
-    // Keep the raw data available for the reminder buttons.
-    window.currentOutstandingPeople = people;
-    window.currentOutstandingEvent = result.event || select.value;
+function toggleOutstandingDetails() {
+    window.outstandingDetailsVisible = !window.outstandingDetailsVisible;
+    renderOutstandingSummary();
+}
+
+function changeOutstandingPage(direction) {
+    const people = window.currentOutstandingPeople || [];
+    const pageSize = Number(window.outstandingPageSize || 10);
+    const totalPages = Math.max(1, Math.ceil(people.length / pageSize));
+    let page = Number(window.currentOutstandingPage || 1) + Number(direction || 0);
+    page = Math.min(Math.max(1, page), totalPages);
+    window.currentOutstandingPage = page;
+    window.outstandingDetailsVisible = true;
+    renderOutstandingSummary();
 }
 
 function sendReturnReminder(index) {
