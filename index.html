@@ -861,11 +861,13 @@ Ready.
 <div id="whatsappBox" style="display:none; margin-top:16px; padding:14px; border:1px solid #d9dee5; border-radius:14px; background:#f8fafc;">
 <div style="font-weight:700; margin-bottom:8px;">WhatsApp Confirmation</div>
 <div id="whatsappInfo" style="font-size:14px; color:#666; margin-bottom:10px;">Confirmation is ready.</div>
+<div id="whatsappButtons"></div>
 <button
     type="button"
     class="primary"
     id="whatsappBtn"
-    onclick="sendWhatsApp()">
+    onclick="sendWhatsApp()"
+    style="display:none;">
 📲 Send WhatsApp Confirmation
 </button>
 </div>
@@ -3094,22 +3096,51 @@ async function submitBatch() {
             handoverId: "",
             approvedBy: staff,
             operator: localStorage.getItem("walkie_user_name") || "",
-            dateTime: whatsappDateTime
+            dateTime: whatsappDateTime,
+            recipients: []
         };
 
-        /* For RETURN, take the original holder details BEFORE return
-           clears returnDetails. All returned walkies in a batch normally
-           belong to the same active handover. */
+        /* For RETURN, build one WhatsApp recipient per holder.
+           A single return batch can contain walkies belonging to different
+           people, so each person must receive their own confirmation. */
         if (action === "RETURN") {
-            const firstValidReturn = walkies
-                .map(function(id) { return returnDetails[id]; })
-                .find(function(item) { return item && !item.error; });
+            const grouped = {};
 
-            if (firstValidReturn) {
-                whatsappPayload.eventName = firstValidReturn.eventName || "";
-                whatsappPayload.name = firstValidReturn.name || "";
-                whatsappPayload.mobile = firstValidReturn.mobile || "";
-                whatsappPayload.handoverId = firstValidReturn.handoverId || "";
+            walkies.forEach(function(id) {
+                const item = returnDetails[id];
+                if (!item || item.error) return;
+
+                let phone = String(item.mobile || "").replace(/\D/g, "");
+                if (phone.length === 10) phone = "91" + phone;
+                if (!phone) return;
+
+                const key = (phone + "|" + (item.handoverId || "") + "|" + (item.name || "")).toUpperCase();
+                if (!grouped[key]) {
+                    grouped[key] = {
+                        action: "RETURN",
+                        eventName: item.eventName || "",
+                        name: item.name || "",
+                        mobile: phone,
+                        walkies: [],
+                        handoverId: item.handoverId || "",
+                        approvedBy: staff,
+                        operator: localStorage.getItem("walkie_user_name") || "",
+                        dateTime: whatsappDateTime
+                    };
+                }
+                grouped[key].walkies.push(id);
+            });
+
+            whatsappPayload.recipients = Object.keys(grouped).map(function(k) {
+                return grouped[k];
+            });
+
+            const firstRecipient = whatsappPayload.recipients[0];
+            if (firstRecipient) {
+                whatsappPayload.eventName = firstRecipient.eventName;
+                whatsappPayload.name = firstRecipient.name;
+                whatsappPayload.mobile = firstRecipient.mobile;
+                whatsappPayload.handoverId = firstRecipient.handoverId;
             }
         }
 
@@ -3192,90 +3223,109 @@ function prepareWhatsAppData(result) {
 
     try {
         let data = result && result.data ? result.data : result;
+        if (!data) return;
 
-        if (!data) {
-            console.error("WhatsApp: no transaction data returned", result);
-            return;
+        let recipients = [];
+
+        if (String(data.action || action).toUpperCase() === "RETURN" && Array.isArray(data.recipients) && data.recipients.length) {
+            recipients = data.recipients.map(function(r) {
+                let phone = String(r.mobile || "").replace(/\D/g, "");
+                if (phone.length === 10) phone = "91" + phone;
+                return {
+                    action: "RETURN",
+                    eventName: r.eventName || "",
+                    name: r.name || "",
+                    mobile: phone,
+                    walkies: Array.isArray(r.walkies) ? r.walkies : [],
+                    handoverId: r.handoverId || "",
+                    approvedBy: r.approvedBy || data.approvedBy || document.getElementById("staff").value || "",
+                    operator: r.operator || data.operator || localStorage.getItem("walkie_user_name") || "",
+                    dateTime: r.dateTime || data.dateTime || ""
+                };
+            });
+        } else {
+            let phone = String(data.mobile || "").replace(/\D/g, "");
+            if (phone.length === 10) phone = "91" + phone;
+            let ids = Array.isArray(data.walkies)
+                ? data.walkies
+                : String(data.walkies || "").split(/[|,\s;\n]+/).filter(Boolean);
+
+            recipients = [{
+                action: String(data.action || action).toUpperCase(),
+                eventName: data.eventName || "",
+                name: data.name || "",
+                mobile: phone,
+                walkies: ids,
+                handoverId: data.handoverId || "",
+                approvedBy: data.approvedBy || document.getElementById("staff").value || "",
+                operator: data.operator || localStorage.getItem("walkie_user_name") || "",
+                dateTime: data.dateTime || ""
+            }];
         }
 
-        let phone = String(data.mobile || "").replace(/\D/g, "");
-
-        if (phone.length === 10) {
-            phone = "91" + phone;
-        }
-
-        let ids = Array.isArray(data.walkies)
-            ? data.walkies
-            : String(data.walkies || "").split(/[|,\s;\n]+/).filter(Boolean);
-
-        lastWhatsAppData = {
-            action: String(data.action || action).toUpperCase(),
-            eventName: data.eventName || "",
-            name: data.name || "",
-            mobile: phone,
-            walkies: ids,
-            handoverId: data.handoverId || "",
-            approvedBy: data.approvedBy || document.getElementById("staff").value || "",
-            operator: data.operator || localStorage.getItem("walkie_user_name") || "",
-            dateTime: data.dateTime || ""
-        };
-
-        console.log("WhatsApp data prepared:", lastWhatsAppData);
+        lastWhatsAppData = recipients[0] || null;
+        window.lastWhatsAppRecipients = recipients;
 
         const box = document.getElementById("whatsappBox");
         const btn = document.getElementById("whatsappBtn");
         const info = document.getElementById("whatsappInfo");
+        const buttons = document.getElementById("whatsappButtons");
 
-        if (!box || !btn) {
-            console.error("WhatsApp UI elements not found.");
-            return;
-        }
-
-        // Every successful batch is a new transaction, so the WhatsApp
-        // button must become active again for this new transaction.
-        btn.disabled = false;
-        btn.style.opacity = "1";
-        btn.style.cursor = "pointer";
-        btn.textContent = lastWhatsAppData.action === "RETURN"
-            ? "📲 Send WhatsApp Return Confirmation"
-            : "📲 Send WhatsApp Issue Confirmation";
-
-        if (info) {
-            info.textContent = phone.length >= 10
-                ? "Confirmation ready for WhatsApp number: +" + phone
-                : "WhatsApp number is missing or invalid.";
-        }
-
-        // Always show the WhatsApp section after a successful transaction.
-        // This makes the result visible even if the mobile number is invalid.
+        if (!box) return;
         box.style.display = "block";
 
-        if (phone.length < 10) {
-            btn.disabled = true;
-        } else {
-            btn.disabled = false;
+        if (buttons) buttons.innerHTML = "";
+
+        const isMulti = recipients.length > 1;
+        if (info) {
+            info.textContent = isMulti
+                ? "Return confirmations ready for " + recipients.length + " people."
+                : (lastWhatsAppData && lastWhatsAppData.mobile
+                    ? "Confirmation ready for WhatsApp number: +" + lastWhatsAppData.mobile
+                    : "WhatsApp number is missing or invalid.");
         }
+
+        if (isMulti && buttons) {
+            recipients.forEach(function(r, index) {
+                const wrap = document.createElement("div");
+                wrap.style.marginBottom = "10px";
+
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "primary";
+                b.style.width = "100%";
+                b.textContent = "📲 Send Return Confirmation to " + (r.name || "Person " + (index + 1));
+                b.onclick = function() { sendWhatsApp(index); };
+
+                wrap.appendChild(b);
+                buttons.appendChild(wrap);
+            });
+        } else if (btn) {
+            btn.style.display = "block";
+            btn.disabled = !lastWhatsAppData || lastWhatsAppData.mobile.length < 10;
+            btn.style.opacity = btn.disabled ? "0.65" : "1";
+            btn.style.cursor = btn.disabled ? "not-allowed" : "pointer";
+            btn.textContent = lastWhatsAppData && lastWhatsAppData.action === "RETURN"
+                ? "📲 Send WhatsApp Return Confirmation"
+                : "📲 Send WhatsApp Issue Confirmation";
+        }
+
     } catch (err) {
         console.error("WhatsApp preparation error:", err, result);
     }
 }
 
-function sendWhatsApp() {
+function sendWhatsApp(index) {
 
-    if (!lastWhatsAppData || !lastWhatsAppData.mobile) {
+    const recipients = window.lastWhatsAppRecipients || [];
+    const d = recipients[index || 0] || lastWhatsAppData;
+
+    if (!d || !d.mobile) {
         setStatus("❌ WhatsApp number is not available.", "error");
         return;
     }
 
-    const d = lastWhatsAppData;
     const isReturn = d.action === "RETURN";
-    const btn = document.getElementById("whatsappBtn");
-
-    // Prevent the same transaction's WhatsApp confirmation from being sent
-    // more than once. The button is re-enabled automatically when the next
-    // successful batch submission calls prepareWhatsAppData().
-    if (btn && btn.disabled) return;
-
     let message = isReturn
         ? "*Vibrant Technoz – Walkie Talkie Return Confirmation*\n\n"
         : "*Vibrant Technoz – Walkie Talkie Issue Confirmation*\n\n";
@@ -3283,33 +3333,38 @@ function sendWhatsApp() {
     if (d.eventName) message += "Event: " + d.eventName + "\n";
     if (d.name) message += "Name: " + d.name + "\n";
     message += "\n";
-
     message += isReturn ? "*Walkies Returned:*\n" : "*Walkies Issued:*\n";
-    d.walkies.forEach(function(id) {
-        message += "• " + id + "\n";
-    });
+    d.walkies.forEach(function(id) { message += "• " + id + "\n"; });
 
     if (d.dateTime) message += "Date & Time: " + d.dateTime + "\n";
     if (d.handoverId) message += "Handover ID: " + d.handoverId + "\n";
     if (d.approvedBy) message += "Approved By: " + d.approvedBy + "\n";
     if (d.operator) message += (isReturn ? "Returned By: " : "Issued By: ") + d.operator + "\n";
-
-    if (isReturn) {
-        message += "\nThank you.";
-    } else {
-        message += "\nPlease return all issued walkies after the event.";
-    }
+    message += isReturn ? "\nThank you." : "\nPlease return all issued walkies after the event.";
 
     const url = "https://wa.me/" + d.mobile + "?text=" + encodeURIComponent(message);
 
-    // Disable immediately after the operator starts the send action.
-    // The button stays disabled for this transaction and is reset by
-    // prepareWhatsAppData() after the next batch is submitted.
-    if (btn) {
-        btn.disabled = true;
-        btn.textContent = "✓ WhatsApp Confirmation Opened";
-        btn.style.opacity = "0.65";
-        btn.style.cursor = "not-allowed";
+    // Disable only this person's reminder button. Other recipients in the
+    // same return batch remain available.
+    if (recipients.length > 1) {
+        const container = document.getElementById("whatsappButtons");
+        if (container && container.children[index || 0]) {
+            const b = container.children[index || 0].querySelector("button");
+            if (b) {
+                b.disabled = true;
+                b.textContent = "✓ WhatsApp Opened for " + (d.name || "Person");
+                b.style.opacity = "0.65";
+                b.style.cursor = "not-allowed";
+            }
+        }
+    } else {
+        const btn = document.getElementById("whatsappBtn");
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = "✓ WhatsApp Confirmation Opened";
+            btn.style.opacity = "0.65";
+            btn.style.cursor = "not-allowed";
+        }
     }
 
     window.open(url, "_blank");
