@@ -2680,6 +2680,19 @@ async function submitBatch() {
            available in the form (ISSUE) or returnDetails (RETURN).
         ------------------------------------------------------- */
 
+        /* Capture the transaction timestamp for the WhatsApp confirmation
+           before the form state is cleared. */
+        const whatsappTimestamp = new Date();
+        const whatsappDateTime = whatsappTimestamp.toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true
+        });
+
         const whatsappPayload = {
             action: action,
             eventName: action === "ISSUE" ? eventName : "",
@@ -2688,7 +2701,8 @@ async function submitBatch() {
             walkies: walkies.slice(),
             handoverId: "",
             approvedBy: staff,
-            operator: localStorage.getItem("walkie_user_name") || ""
+            operator: localStorage.getItem("walkie_user_name") || "",
+            dateTime: whatsappDateTime
         };
 
         /* For RETURN, take the original holder details BEFORE return
@@ -2810,7 +2824,8 @@ function prepareWhatsAppData(result) {
             walkies: ids,
             handoverId: data.handoverId || "",
             approvedBy: data.approvedBy || document.getElementById("staff").value || "",
-            operator: data.operator || localStorage.getItem("walkie_user_name") || ""
+            operator: data.operator || localStorage.getItem("walkie_user_name") || "",
+            dateTime: data.dateTime || ""
         };
 
         console.log("WhatsApp data prepared:", lastWhatsAppData);
@@ -2824,6 +2839,11 @@ function prepareWhatsAppData(result) {
             return;
         }
 
+        // Every successful batch is a new transaction, so the WhatsApp
+        // button must become active again for this new transaction.
+        btn.disabled = false;
+        btn.style.opacity = "1";
+        btn.style.cursor = "pointer";
         btn.textContent = lastWhatsAppData.action === "RETURN"
             ? "📲 Send WhatsApp Return Confirmation"
             : "📲 Send WhatsApp Issue Confirmation";
@@ -2857,42 +2877,49 @@ function sendWhatsApp() {
 
     const d = lastWhatsAppData;
     const isReturn = d.action === "RETURN";
+    const btn = document.getElementById("whatsappBtn");
+
+    // Prevent the same transaction's WhatsApp confirmation from being sent
+    // more than once. The button is re-enabled automatically when the next
+    // successful batch submission calls prepareWhatsAppData().
+    if (btn && btn.disabled) return;
 
     let message = isReturn
-        ? "*Vibrant Technoz – Walkie Talkie Return Confirmation*\\n\\n"
-        : "*Vibrant Technoz – Walkie Talkie Issue Confirmation*\\n\\n";
+        ? "*Vibrant Technoz – Walkie Talkie Return Confirmation*\n\n"
+        : "*Vibrant Technoz – Walkie Talkie Issue Confirmation*\n\n";
 
     if (d.eventName) message += "Event: " + d.eventName + "\n";
     if (d.name) message += "Name: " + d.name + "\n";
     message += "\n";
 
-    message += isReturn ? "*Walkies Returned:*\\n" : "*Walkies Issued:*\\n";
+    message += isReturn ? "*Walkies Returned:*\n" : "*Walkies Issued:*\n";
     d.walkies.forEach(function(id) {
         message += "• " + id + "\n";
     });
 
-    if (isReturn && returnDetails) {
-        const outstanding = Object.keys(returnDetails).filter(function(id) {
-            return returnDetails[id] && !returnDetails[id].error;
-        });
-        // The outstanding list is calculated from the original active handover
-        // only when the current form contained a partial return.
-        if (outstanding.length) {
-            message += "\\nReturned in this transaction: " + outstanding.length + " walkie(s).\\n";
-        }
-    }
-
-    if (d.handoverId) message += "\\nHandover ID: " + d.handoverId + "\n";
+    if (d.dateTime) message += "Date & Time: " + d.dateTime + "\n";
+    if (d.handoverId) message += "Handover ID: " + d.handoverId + "\n";
     if (d.approvedBy) message += "Approved By: " + d.approvedBy + "\n";
     if (d.operator) message += (isReturn ? "Returned By: " : "Issued By: ") + d.operator + "\n";
 
     if (isReturn) {
-        message += "\\nThank you.";
+        message += "\nThank you.";
     } else {
-        message += "\\nPlease return all issued walkies after the event.";
+        message += "\nPlease return all issued walkies after the event.";
     }
 
     const url = "https://wa.me/" + d.mobile + "?text=" + encodeURIComponent(message);
+
+    // Disable immediately after the operator starts the send action.
+    // The button stays disabled for this transaction and is reset by
+    // prepareWhatsAppData() after the next batch is submitted.
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "✓ WhatsApp Confirmation Opened";
+        btn.style.opacity = "0.65";
+        btn.style.cursor = "not-allowed";
+    }
+
     window.open(url, "_blank");
 }
 
