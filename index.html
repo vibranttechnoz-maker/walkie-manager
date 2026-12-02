@@ -10,7 +10,7 @@
     content="width=device-width, initial-scale=1.0"
 >
 
-<title>Vibrant Technoz Walkie Manager</title>
+<title>Vibrant Technoz Walkie Manager v4</title>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
@@ -403,6 +403,15 @@ button:disabled {
     line-height: 1.5;
 }
 
+
+/* =========================================================
+   LOGIN SCREEN
+========================================================= */
+#loginCard { max-width: 420px; margin: 70px auto 0; }
+#appContainer { display:none; }
+.user-badge { font-size:13px; color:#555; text-align:center; margin-bottom:12px; }
+.logout-btn { margin-top:10px; }
+
 </style>
 
 </head>
@@ -410,6 +419,22 @@ button:disabled {
 
 <body>
 
+<!-- LOGIN -->
+<div id="loginCard" class="card">
+<h1>Vibrant Technoz Walkie Manager</h1>
+<div class="form-group">
+<label for="userId">User ID <span class="required">*</span></label>
+<input type="text" id="userId" placeholder="Enter User ID" autocomplete="username">
+</div>
+<div class="form-group">
+<label for="pin">PIN <span class="required">*</span></label>
+<input type="password" id="pin" placeholder="Enter PIN" inputmode="numeric" autocomplete="current-password">
+</div>
+<button type="button" id="loginBtn" class="primary" onclick="loginUser()">Login</button>
+<div id="loginStatus" class="status">Enter your User ID and PIN.</div>
+</div>
+
+<div id="appContainer">
 <div class="container">
 
 
@@ -420,7 +445,8 @@ button:disabled {
 <div class="card">
 
 <h1>Vibrant Technoz Walkie Manager</h1>
-
+<div id="loggedInUserBadge" class="user-badge"></div>
+<button type="button" class="secondary logout-btn" onclick="logoutUser()">Logout</button>
 
 <!-- ACTION -->
 
@@ -528,7 +554,7 @@ button:disabled {
     Approved By <span class="required">*</span>
 </label>
 
-<select id="staff">
+<select id="staff" onchange="setApprovedBy(this)">
 
 <option value="">
     Loading Approved By names...
@@ -752,6 +778,7 @@ Ready.
 
 
 </div>
+</div>
 
 
 <script>
@@ -763,6 +790,125 @@ Ready.
 
 const EXEC_URL =
 "https://script.google.com/macros/s/AKfycbxndqT-_cEX1aJc-wPnAzDhOaMd2PEWKmdgRgJ6sKZ8AxKygwbA7V5tLL3OJvD3m-J_/exec";
+
+let authToken = localStorage.getItem("walkieAuthToken") || "";
+let loggedInUser = null;
+let selectedApproverName = "";
+
+function authUrl(api, params = {}) {
+    const q = new URLSearchParams();
+    q.append("api", api);
+    if (authToken) q.append("token", authToken);
+    Object.keys(params).forEach(k => q.append(k, params[k] ?? ""));
+    return EXEC_URL + "?" + q.toString();
+}
+
+async function apiGet(api, params = {}) {
+    const response = await fetch(authUrl(api, params), {method:"GET", mode:"cors", cache:"no-store"});
+    return await response.json();
+}
+
+function showLogin() {
+    document.getElementById("loginCard").style.display = "block";
+    document.getElementById("appContainer").style.display = "none";
+}
+
+function showApp() {
+    document.getElementById("loginCard").style.display = "none";
+    document.getElementById("appContainer").style.display = "block";
+}
+
+function setLoginStatus(message, type="") {
+    const el = document.getElementById("loginStatus");
+    el.innerHTML = message;
+    el.className = "status" + (type ? " " + type : "");
+}
+
+async function loginUser() {
+    const userId = document.getElementById("userId").value.trim();
+    const pin = document.getElementById("pin").value.trim();
+    const btn = document.getElementById("loginBtn");
+    if (!userId || !pin) { setLoginStatus("❌ Enter User ID and PIN.", "error"); return; }
+    btn.disabled = true;
+    setLoginStatus("⏳ Signing in...", "");
+    try {
+        const response = await fetch(EXEC_URL + "?" + new URLSearchParams({api:"login", userId, pin}).toString(), {method:"GET", mode:"cors", cache:"no-store"});
+        const result = await response.json();
+        if (!result.success || !result.token) {
+            setLoginStatus("❌ " + (result.message || "Login failed."), "error");
+            btn.disabled = false;
+            return;
+        }
+        authToken = result.token;
+        loggedInUser = result.user || null;
+        localStorage.setItem("walkieAuthToken", authToken);
+        showApp();
+        loadEvents();
+        loadStaff();
+        setAction("ISSUE");
+        renderWalkies();
+        if (typeof updateUserBadge === "function") updateUserBadge();
+    } catch (error) {
+        console.error(error);
+        setLoginStatus("❌ Could not communicate with server.", "error");
+    }
+    btn.disabled = false;
+}
+
+async function logoutUser() {
+    try { if (authToken) await apiGet("logout"); } catch(e) {}
+    authToken = "";
+    loggedInUser = null;
+    localStorage.removeItem("walkieAuthToken");
+    document.getElementById("userId").value = "";
+    document.getElementById("pin").value = "";
+    showLogin();
+    setLoginStatus("Logged out.", "success");
+}
+
+function setApprovedBy(selectElement) {
+    try {
+        const option = selectElement.options[selectElement.selectedIndex];
+        const visibleName = option ? String(option.textContent || "").trim() : "";
+        const actualValue = option ? String(option.value || "").trim() : "";
+        selectedApproverName = actualValue || visibleName;
+        selectElement.dataset.selectedApproverName = selectedApproverName;
+        console.log("Approved By selected:", selectedApproverName);
+    } catch (e) {
+        selectedApproverName = "";
+        console.error("Approved By selection error:", e);
+    }
+}
+
+function updateUserBadge() {
+    const badge = document.getElementById("loggedInUserBadge");
+    if (!badge) return;
+    badge.textContent = loggedInUser ? ("Logged in: " + (loggedInUser.name || "") + " (" + (loggedInUser.role || "") + ")") : "";
+}
+
+async function checkExistingSession() {
+    if (!authToken) { showLogin(); return; }
+    try {
+        const result = await apiGet("me");
+        if (result.success) {
+            loggedInUser = result.user || null;
+            showApp();
+            loadEvents();
+            loadStaff();
+            setAction("ISSUE");
+            renderWalkies();
+            updateUserBadge();
+        } else {
+            authToken = "";
+            localStorage.removeItem("walkieAuthToken");
+            showLogin();
+        }
+    } catch (e) {
+        authToken = "";
+        localStorage.removeItem("walkieAuthToken");
+        showLogin();
+    }
+}
 
 
 /* =========================================================
@@ -934,8 +1080,7 @@ async function loadEvents() {
 
         const response =
             await fetch(
-                EXEC_URL +
-                "?api=events",
+                authUrl("events"),
                 {
                     method: "GET",
                     mode: "cors",
@@ -1023,40 +1168,29 @@ async function loadEvents() {
 
 async function loadStaff() {
 
-    const staffSelect = document.getElementById("staff");
+    const staffSelect =
+        document.getElementById("staff");
 
     staffSelect.innerHTML =
         '<option value="">Loading Approved By names...</option>';
 
     try {
 
-        const token = localStorage.getItem("walkieSessionToken") ||
-                      localStorage.getItem("walkieSession");
-
-        if (!token) {
+        if (!authToken) {
             staffSelect.innerHTML =
                 '<option value="">Login required</option>';
             return;
         }
 
-        const response = await fetch(
-            EXEC_URL +
-            "?api=approvers&token=" +
-            encodeURIComponent(token),
-            {
-                method: "GET",
-                mode: "cors",
-                cache: "no-store"
-            }
-        );
+        const result = await apiGet("approvers");
 
-        const result = await response.json();
-
-        console.log("Approved By API response:", result);
+        console.log("Approvers API response:", result);
 
         if (!result.success) {
+
             staffSelect.innerHTML =
                 '<option value="">Unable to load names</option>';
+
             console.error(result.message);
             return;
         }
@@ -1064,16 +1198,26 @@ async function loadStaff() {
         staffSelect.innerHTML =
             '<option value="">Select Approved By</option>';
 
-        const approvers = result.approvers || result.staff || [];
+        const approvers =
+            Array.isArray(result.approvers)
+                ? result.approvers
+                : [];
 
-        if (!approvers.length) {
+        if (approvers.length === 0) {
+
             staffSelect.innerHTML =
-                '<option value="">No active names</option>';
+                '<option value="">No authorized approvers</option>';
+
             return;
         }
 
         approvers.forEach(function(person) {
 
+            /*
+             * The authenticated Apps Script API returns approvers
+             * as objects. Convert each object into the actual
+             * display name before putting it into the dropdown.
+             */
             let personName = "";
             let personId = "";
 
@@ -1082,41 +1226,71 @@ async function loadStaff() {
                 personId = personName;
             } else if (person && typeof person === "object") {
                 personName = String(
-                    person.name ||
-                    person.Name ||
-                    person.fullName ||
-                    person.userName ||
-                    person["Name"] ||
+                    person.name ??
+                    person.Name ??
+                    person.userName ??
+                    person.fullName ??
+                    person["User Name"] ??
+                    person["Name"] ??
                     ""
                 ).trim();
 
                 personId = String(
-                    person.userId ||
-                    person.id ||
-                    person["User ID"] ||
+                    person.userId ??
+                    person.userID ??
+                    person.id ??
+                    person["User ID"] ??
                     personName
                 ).trim();
             }
 
-            if (!personName) return;
+            if (!personName) {
+                console.warn("Skipping approver without a name:", person);
+                return;
+            }
 
-            const option = document.createElement("option");
+            const option =
+                document.createElement("option");
+
             option.value = personName;
             option.textContent = personName;
             option.dataset.userId = personId;
 
+            /* Keep the visible name and submitted value identical. */
+            option.setAttribute("data-approver-name", personName);
+
             staffSelect.appendChild(option);
         });
 
-    } catch (error) {
+        /* ADMIN: automatically select the logged-in administrator. */
+        if (loggedInUser && String(loggedInUser.role || "").toUpperCase() === "ADMIN") {
+            const adminName = String(loggedInUser.name || "").trim();
+            if (adminName) {
+                const adminOption = Array.from(staffSelect.options).find(function(opt) {
+                    return String(opt.textContent || "").trim() === adminName;
+                });
+                if (adminOption) {
+                    staffSelect.value = adminOption.value;
+                    selectedApproverName = adminName;
+                    staffSelect.dataset.selectedApproverName = adminName;
+                }
+            }
+        }
 
-        console.error("Approved By loading error:", error);
+    }
+
+    catch (error) {
+
+        console.error(
+            "Approved By loading error:",
+            error
+        );
 
         staffSelect.innerHTML =
             '<option value="">Unable to load names</option>';
     }
-}
 
+}
 
 /* =========================================================
    RETURN DETAILS
@@ -1359,9 +1533,7 @@ async function loadReturnDetails() {
 
         const response =
             await fetch(
-                EXEC_URL +
-                "?" +
-                params.toString(),
+                authUrl("current", {walkies: walkies.join("|")}),
                 {
                     method: "GET",
                     mode: "cors",
@@ -2150,24 +2322,40 @@ async function submitBatch() {
         .trim();
 
 
-    const staffSelect = document.getElementById("staff");
+    const staffSelect =
+        document.getElementById("staff");
 
     /*
-       Read BOTH the option value and visible option text.
-       This is intentionally robust for Android/native select behavior.
-    */
+     * APPROVED BY SOURCE OF TRUTH
+     * ADMIN: logged-in administrator is the approver.
+     * OPERATOR: use the explicitly selected authorized approver.
+     */
     let staff = "";
 
-    if (staffSelect) {
-        const selectedOption =
+    const userRole = String(
+        loggedInUser && loggedInUser.role || ""
+    ).trim().toUpperCase();
+
+    const loggedInName = String(
+        loggedInUser && loggedInUser.name || ""
+    ).trim();
+
+    if (userRole === "ADMIN" && loggedInName) {
+        staff = loggedInName;
+    } else {
+        const selectedOption = staffSelect &&
             staffSelect.options[staffSelect.selectedIndex];
 
         staff = String(
+            selectedApproverName ||
+            (staffSelect && staffSelect.dataset.selectedApproverName) ||
             (selectedOption && selectedOption.value) ||
             (selectedOption && selectedOption.textContent) ||
             ""
         ).trim();
     }
+
+    console.log("SUBMIT Approved By:", staff, "Role:", userRole);
 
 
     const status =
@@ -2410,10 +2598,14 @@ async function submitBatch() {
     );
 
 
-    const requestUrl =
-        EXEC_URL +
-        "?" +
-        params.toString();
+    const requestUrl = authUrl("submit", {
+        action: action,
+        eventName: action === "ISSUE" ? eventName : "",
+        name: action === "ISSUE" ? name : "",
+        mobile: action === "ISSUE" ? mobile : "",
+        staff: staff,
+        walkies: walkies.join("|")
+    });
 
 
     submitBtn.disabled =
@@ -2505,6 +2697,10 @@ async function submitBatch() {
             .value =
             "";
 
+        selectedApproverName = "";
+        document.getElementById("staff").dataset.selectedApproverName = "";
+        document.getElementById("staff").selectedIndex = 0;
+
 
         if (
             action === "ISSUE"
@@ -2550,19 +2746,27 @@ async function submitBatch() {
 window.addEventListener(
     "DOMContentLoaded",
     function() {
-
-        loadEvents();
-
-        loadStaff();
-
-        setAction(
-            "ISSUE"
-        );
-
-        renderWalkies();
-
+        const staffSelect = document.getElementById("staff");
+        if (staffSelect) {
+            const captureApprovedBy = function() {
+                const option = staffSelect.options[staffSelect.selectedIndex];
+                const name = option ? String(option.textContent || option.value || "").trim() : "";
+                if (name && name !== "Select Approved By" && name !== "Loading Approved By names..." && name !== "No authorized approvers") {
+                    selectedApproverName = name;
+                    staffSelect.dataset.selectedApproverName = name;
+                    console.log("Approved By captured:", name);
+                }
+            };
+            staffSelect.addEventListener("change", captureApprovedBy);
+            staffSelect.addEventListener("input", captureApprovedBy);
+        }
+        checkExistingSession();
     }
 );
+
+document.getElementById("pin").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") loginUser();
+});
 
 </script>
 
