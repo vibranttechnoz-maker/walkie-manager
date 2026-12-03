@@ -539,18 +539,20 @@ button:disabled {
         <button type="button" class="secondary" onclick="loadDashboard()">🔄 Refresh Dashboard</button>
     </div>
 
-    <div style="margin-top:18px;">
-        <label for="reportEventName"><strong>Event Report</strong></label>
-        <div class="event-tools-row" style="margin-top:8px;">
-            <div class="form-group" style="flex:1;">
-                <select id="reportEventName" onchange="loadEventReport()">
-                    <option value="">Select Event</option>
-                </select>
-            </div>
-            <button type="button" class="secondary" onclick="loadEventReport()">📊 View Report</button>
+<div class="card event-tools" id="eventReportCard">
+    <div class="event-tools-title">Event Report</div>
+    <div class="event-tools-note">View event-wise issue, return and outstanding details. Reporting is read-only.</div>
+    <div class="event-tools-row" style="margin-top:8px;">
+        <div class="form-group" style="flex:1;">
+            <label for="reportEventName">Event</label>
+            <select id="reportEventName" onchange="loadEventReport()">
+                <option value="">Select Event</option>
+            </select>
         </div>
-        <div id="eventReportSummary" style="display:none;"></div>
+        <button type="button" class="secondary" onclick="loadEventReport()">📊 View Report</button>
     </div>
+    <div id="eventReportSummary" style="display:none;"></div>
+</div>
 
     <div id="dashboardStatus" class="status" style="margin-top:12px;"></div>
 </div>
@@ -563,6 +565,21 @@ button:disabled {
 <!-- =====================================================
      EVENT CONTROL / OUTSTANDING WALKIES
 ====================================================== -->
+<div class="card event-tools" id="eventReportCard">
+    <div class="event-tools-title">Event Report</div>
+    <div class="event-tools-note">View event-wise issue, return and outstanding details. Reporting is read-only.</div>
+    <div class="event-tools-row" style="margin-top:8px;">
+        <div class="form-group" style="flex:1;">
+            <label for="reportEventName">Event</label>
+            <select id="reportEventName" onchange="loadEventReport()">
+                <option value="">Select Event</option>
+            </select>
+        </div>
+        <button type="button" class="secondary" onclick="loadEventReport()">📊 View Report</button>
+    </div>
+    <div id="eventReportSummary" style="display:none;"></div>
+</div>
+
 <div class="card event-tools" id="eventToolsCard">
     <div class="event-tools-title">Event Control & Outstanding Walkies</div>
     <div class="event-tools-note">
@@ -1120,8 +1137,27 @@ function showApp() {
     document.getElementById("loggedUser").innerHTML = name
         ? `<strong>👤 Logged in as: ${escapeHtml(name)}</strong>${role ? ` &nbsp;|&nbsp; <strong>Role: ${escapeHtml(role)}</strong>` : ""}`
         : "";
+    applyRoleVisibility();
     updateEventCloseButton();
 }
+
+function applyRoleVisibility() {
+    const role = String(localStorage.getItem("walkie_user_role") || "").toUpperCase();
+    const dashboard = document.getElementById("dashboardCard");
+    const report = document.getElementById("eventReportCard");
+    const control = document.getElementById("eventToolsCard");
+
+    if (dashboard) dashboard.style.display = (role === "ADMIN") ? "block" : "none";
+    if (report) report.style.display = "block";
+    if (control) control.style.display = "block";
+
+    if (role !== "ADMIN") {
+        const reportSelect = document.getElementById("reportEventName");
+        if (reportSelect && reportSelect.options.length <= 1) loadEventReportEvents();
+        loadEventControlList();
+    }
+}
+
 
 async function loginUserFromPage() {
     const userId = document.getElementById("loginUserId").value.trim();
@@ -1164,6 +1200,7 @@ async function loginUserFromPage() {
         await loadEvents();
         await loadEventControlList();
         await loadDashboard();
+        await loadEventReportEvents();
         await loadStaff();
         setAction("ISSUE");
         renderWalkies();
@@ -1206,6 +1243,7 @@ async function validateSession() {
         await loadEvents();
         await loadEventControlList();
         await loadDashboard();
+        await loadEventReportEvents();
         await loadStaff();
         setAction("ISSUE");
         renderWalkies();
@@ -1294,6 +1332,57 @@ async function loadDashboard() {
             status.textContent = "❌ " + error.message;
             status.className = "status error";
         }
+    }
+}
+
+async function loadEventReportEvents() {
+    const select = document.getElementById("reportEventName");
+    if (!select) return;
+
+    const current = select.value;
+    select.innerHTML = '<option value="">Loading events...</option>';
+
+    try {
+        const response = await fetch(
+            EXEC_URL + "?api=eventList&token=" +
+            encodeURIComponent(localStorage.getItem("walkie_token") || ""),
+            { method: "GET", mode: "cors", cache: "no-store" }
+        );
+
+        const result = await response.json();
+
+        if (!result.success) {
+            throw new Error(result.message || "Unable to load event list.");
+        }
+
+        const events = Array.isArray(result.events) ? result.events : [];
+
+        select.innerHTML = '<option value="">Select Event</option>';
+
+        events.forEach(function(ev) {
+            if (!ev || !ev.name) return;
+
+            const option = document.createElement("option");
+            option.value = ev.name;
+            option.textContent = ev.name +
+                (String(ev.status || "").toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+            select.appendChild(option);
+        });
+
+        if (current) {
+            const exists = Array.from(select.options).some(function(o) {
+                return o.value === current;
+            });
+            if (exists) select.value = current;
+        }
+
+        if (events.length === 0) {
+            select.innerHTML = '<option value="">No events found</option>';
+        }
+
+    } catch (error) {
+        console.error("Event Report event loading error:", error);
+        select.innerHTML = '<option value="">Unable to load events</option>';
     }
 }
 
