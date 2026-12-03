@@ -474,6 +474,456 @@ button:disabled {
     #eventReportSummary .metric-value{font-size:18px;}
 }
 
+
+/* =========================================================
+   PROFESSIONAL UI REFRESH — VIBRANT TECHNOZ
+   Visual-only improvements. Existing IDs, JS and workflow
+   are intentionally preserved.
+========================================================= */
+
+:root{
+    --vt-navy:#0f172a;
+    --vt-blue:#2563eb;
+    --vt-blue-soft:#eff6ff;
+    --vt-teal:#0f766e;
+    --vt-green:#15803d;
+    --vt-red:#b91c1c;
+    --vt-text:#172033;
+    --vt-muted:#64748b;
+    --vt-border:#e2e8f0;
+    --vt-bg:#f1f5f9;
+    --vt-card:#ffffff;
+    --vt-radius:18px;
+    --vt-shadow:0 10px 30px rgba(15,23,42,.07);
+}
+
+body{
+    font-family:Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background:
+        radial-gradient(circle at top left, rgba(37,99,235,.08), transparent 30%),
+        linear-gradient(180deg,#f8fafc 0%,#eef2f7 100%);
+    color:var(--vt-text);
+    min-height:100vh;
+}
+
+.container{
+    max-width:980px;
+    padding:28px 22px 60px;
+}
+
+#appContainer > .card:first-child{
+    border:1px solid rgba(226,232,240,.9);
+    border-radius:24px;
+    box-shadow:0 18px 50px rgba(15,23,42,.08);
+    padding:28px;
+    margin-bottom:20px;
+}
+
+#appContainer > .card:first-child > h1{
+    font-size:27px;
+    letter-spacing:-.5px;
+    color:var(--vt-navy);
+    margin:0 0 8px;
+}
+
+.logged-user{
+    color:var(--vt-muted);
+    margin:0 0 24px;
+    font-size:13px;
+    font-weight:600;
+}
+
+.logged-user::before{
+    content:"●";
+    color:#22c55e;
+    margin-right:7px;
+    font-size:9px;
+    vertical-align:middle;
+}
+
+.card{
+    background:rgba(255,255,255,.96);
+    border:1px solid var(--vt-border);
+    border-radius:var(--vt-radius);
+    padding:24px;
+    box-shadow:var(--vt-shadow);
+    margin-bottom:20px;
+}
+
+#dashboardCard{
+    border-top:4px solid var(--vt-blue);
+}
+
+.event-tools-title{
+    color:var(--vt-navy);
+    font-size:18px;
+    font-weight:800;
+    letter-spacing:-.2px;
+}
+
+.event-tools-note{
+    color:var(--vt-muted);
+    font-size:13px;
+    line-height:1.55;
+    margin-bottom:18px;
+}
+
+.metric-box{
+    background:linear-gradient(145deg,#fff,#f8fafc);
+    border:1px solid var(--vt-border);
+    border-radius:15px;
+    padding:17px 15px;
+    min-height:92px;
+    transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+
+.metric-box:hover{
+    transform:translateY(-2px);
+    box-shadow:0 8px 20px rgba(15,23,42,.07);
+    border-color:#cbd5e1;
+}
+
+.metric-label{
+    font-size:11px;
+    font-weight:700;
+    color:var(--vt-muted);
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    margin-bottom:8px;
+}
+
+.metric-value{
+    font-size:27px;
+    line-height:1;
+    font-weight:800;
+    color:var(--vt-navy);
+}
+
+button{
+    font-family:inherit;
+    border-radius:10px;
+    transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+}
+
+button:not(:disabled):hover{
+    transform:translateY(-1px);
+}
+
+button:not(:disabled):active{
+    transform:translateY(0);
+}
+
+.primary{
+    background:linear-gradient(135deg,#1e3a8a,#2563eb);
+    box-shadow:0 6px 16px rgba(37,99,235,.20);
+}
+
+.primary:hover{
+    background:linear-gradient(135deg,#172f73,#1d4ed8);
+}
+
+.secondary{
+    background:#f8fafc;
+    color:#334155;
+    border:1px solid #dbe2ea;
+}
+
+.secondary:hover{
+    background:#eef2f7;
+    border-color:#cbd5e1;
+}
+
+.danger{
+    background:linear-gradient(135deg,#991b1b,#dc2626);
+}
+
+.success{
+    background:linear-gradient(135deg,#166534,#16a34a);
+}
+
+input,select{
+    font-family:inherit;
+    color:#172033;
+    background:#fff;
+    border:1px solid #cbd5e1;
+    border-radius:10px;
+    min-height:46px;
+    transition:border-color .15s ease, box-shadow .15s ease;
+}
+
+input::placeholder{
+    color:#94a3b8;
+}
+
+input:focus,select:focus{
+    outline:none;
+    border-color:#2563eb;
+    box-shadow:0 0 0 4px rgba(37,99,235,.10);
+}
+
+label{
+    color:#334155;
+    font-size:13px;
+    font-weight:700;
+}
+
+.form-group{
+    margin-bottom:18px;
+}
+
+.event-tools-row{
+    gap:12px;
+}
+
+.event-tools-row button{
+    min-height:46px;
+}
+
+.event-tools{
+    border-top:4px solid #e2e8f0;
+}
+
+#eventReportCard{
+    border-top-color:#2563eb;
+}
+
+#eventToolsCard{
+    border-top-color:#0f766e;
+}
+
+.event-summary{
+    background:#f8fafc;
+    border:1px solid var(--vt-border);
+    border-radius:14px;
+    padding:16px;
+}
+
+.status{
+    border:1px solid #e2e8f0;
+    background:#f8fafc;
+    color:#475569;
+    border-radius:10px;
+    line-height:1.45;
+}
+
+.status.success{
+    background:#f0fdf4;
+    border-color:#bbf7d0;
+    color:#166534;
+}
+
+.status.error{
+    background:#fef2f2;
+    border-color:#fecaca;
+    color:#991b1b;
+}
+
+.status.warning{
+    background:#fffbeb;
+    border-color:#fde68a;
+    color:#92400e;
+}
+
+#dashboardStatus:empty,
+#eventControlStatus:empty,
+#loginStatus:empty,
+#status:empty,
+#scanStatus:empty{
+    display:none;
+}
+
+#eventReportSummary{
+    margin-top:18px;
+}
+
+#eventReportSummary .metric-box{
+    min-height:80px;
+}
+
+#eventReportSummary .metric-value{
+    font-size:23px;
+}
+
+.outstanding-table{
+    background:#fff;
+    border:1px solid var(--vt-border);
+    border-radius:12px;
+    overflow:hidden;
+}
+
+.outstanding-table th{
+    background:#f8fafc;
+    color:#64748b;
+    border-bottom:1px solid #e2e8f0;
+}
+
+.outstanding-table td{
+    color:#334155;
+    border-bottom:1px solid #edf1f5;
+}
+
+.outstanding-table tr:last-child td{
+    border-bottom:none;
+}
+
+.closed-badge{
+    background:#fef3c7;
+    color:#92400e;
+    border:1px solid #fde68a;
+}
+
+.outstanding-empty{
+    background:#f0fdf4;
+    border:1px solid #bbf7d0;
+    color:#166534;
+    border-radius:10px;
+    padding:12px 14px;
+}
+
+.action-buttons button{
+    min-height:46px;
+}
+
+.action-buttons button.active{
+    background:linear-gradient(135deg,#1e3a8a,#2563eb);
+    box-shadow:0 6px 16px rgba(37,99,235,.16);
+}
+
+.walkie-item,
+.live-scan-item,
+.return-item{
+    border-color:#e2e8f0;
+    border-radius:11px;
+}
+
+.walkie-item{
+    background:#f8fafc;
+}
+
+.live-scan-item{
+    background:#fff;
+    box-shadow:0 3px 10px rgba(15,23,42,.03);
+}
+
+#videoContainer{
+    border-radius:16px;
+    box-shadow:0 10px 24px rgba(15,23,42,.12);
+}
+
+.scanner-buttons{
+    gap:12px;
+}
+
+#whatsappBox{
+    border:1px solid #bbf7d0 !important;
+    background:#f0fdf4 !important;
+    border-radius:14px !important;
+}
+
+#whatsappInfo{
+    color:#166534 !important;
+}
+
+/* Login */
+#loginScreen{
+    background:
+        radial-gradient(circle at 50% 20%, rgba(37,99,235,.14), transparent 35%),
+        linear-gradient(135deg,#eef4ff 0%,#f8fafc 55%,#eef2f7 100%);
+}
+
+.login-card{
+    max-width:430px;
+    border:1px solid rgba(226,232,240,.95);
+    border-radius:24px;
+    padding:34px;
+    box-shadow:0 24px 70px rgba(15,23,42,.12);
+}
+
+.login-card h1{
+    color:var(--vt-navy);
+    font-size:25px;
+    letter-spacing:-.4px;
+}
+
+.login-subtitle{
+    color:var(--vt-muted);
+    font-size:14px;
+}
+
+#loginBtn{
+    min-height:48px;
+    margin-top:4px;
+    letter-spacing:.03em;
+}
+
+/* Logout */
+#appContainer > div[style*="justify-content:flex-end"]{
+    margin:4px 0 20px !important;
+}
+
+#appContainer > div[style*="justify-content:flex-end"] button{
+    border-radius:10px;
+    font-weight:700;
+}
+
+/* Mobile */
+@media (max-width:700px){
+    .container{
+        padding:14px 12px 40px;
+    }
+
+    #appContainer > .card:first-child{
+        padding:18px;
+        border-radius:20px;
+    }
+
+    #appContainer > .card:first-child > h1{
+        font-size:22px;
+    }
+
+    .card{
+        padding:18px;
+        border-radius:16px;
+    }
+
+    #dashboardMetrics{
+        gap:9px !important;
+    }
+
+    .metric-box{
+        min-height:84px;
+        padding:14px 12px;
+    }
+
+    .metric-value{
+        font-size:23px;
+    }
+
+    .event-tools-row{
+        align-items:stretch;
+    }
+
+    .event-tools-row .form-group{
+        min-width:100%;
+    }
+
+    .event-tools-row button{
+        width:100% !important;
+        min-width:100% !important;
+    }
+
+    .login-card{
+        padding:25px 20px;
+        border-radius:20px;
+    }
+}
+
+@media (min-width:701px){
+    #appContainer > .card:first-child{
+        padding:30px;
+    }
+}
+
 </style>
 
 </head>
