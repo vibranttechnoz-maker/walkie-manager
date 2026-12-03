@@ -539,20 +539,6 @@ button:disabled {
         <button type="button" class="secondary" onclick="loadDashboard()">🔄 Refresh Dashboard</button>
     </div>
 
-<div class="card event-tools" id="eventReportCard">
-    <div class="event-tools-title">Event Report</div>
-    <div class="event-tools-note">View event-wise issue, return and outstanding details. Reporting is read-only.</div>
-    <div class="event-tools-row" style="margin-top:8px;">
-        <div class="form-group" style="flex:1;">
-            <label for="reportEventName">Event</label>
-            <select id="reportEventName" onchange="loadEventReport()">
-                <option value="">Select Event</option>
-            </select>
-        </div>
-        <button type="button" class="secondary" onclick="loadEventReport()">📊 View Report</button>
-    </div>
-    <div id="eventReportSummary" style="display:none;"></div>
-</div>
 
     <div id="dashboardStatus" class="status" style="margin-top:12px;"></div>
 </div>
@@ -1344,7 +1330,7 @@ async function loadEventReportEvents() {
 
     try {
         const response = await fetch(
-            EXEC_URL + "?api=eventList&token=" +
+            EXEC_URL + "?api=dashboard&token=" +
             encodeURIComponent(localStorage.getItem("walkie_token") || ""),
             { method: "GET", mode: "cors", cache: "no-store" }
         );
@@ -1352,7 +1338,7 @@ async function loadEventReportEvents() {
         const result = await response.json();
 
         if (!result.success) {
-            throw new Error(result.message || "Unable to load event list.");
+            throw new Error(result.message || "Unable to load dashboard event list.");
         }
 
         const events = Array.isArray(result.events) ? result.events : [];
@@ -1477,7 +1463,7 @@ async function loadEventControlList() {
 
     try {
         const response = await fetch(
-            EXEC_URL + "?api=eventList&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
+            EXEC_URL + "?api=dashboard&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
             { method: "GET", mode: "cors", cache: "no-store" }
         );
         const result = await response.json();
