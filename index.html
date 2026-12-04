@@ -1587,11 +1587,7 @@ function applyRoleVisibility() {
     if (report) report.style.display = "block";
     if (control) control.style.display = "block";
 
-    if (role !== "ADMIN") {
-        const reportSelect = document.getElementById("reportEventName");
-        if (reportSelect && reportSelect.options.length <= 1) loadEventReportEvents();
-        loadEventControlList();
-    }
+    // Event dropdowns are loaded once during the authenticated startup sequence.
 }
 
 
@@ -1633,11 +1629,14 @@ async function loginUserFromPage() {
         localStorage.setItem("walkie_user_role", result.role || (result.user && result.user.role) || "");
 
         showApp();
-        await loadEvents();
-        await loadEventControlList();
-        await loadDashboard();
-        await loadEventReportEvents();
-        await loadStaff();
+        eventListRequest = null;
+        await Promise.all([
+            loadEvents(),
+            loadEventControlList(),
+            loadDashboard(),
+            loadEventReportEvents(),
+            loadStaff()
+        ]);
         setAction("ISSUE");
         renderWalkies();
 
@@ -1676,11 +1675,14 @@ async function validateSession() {
         if (result.role || (result.user && result.user.role)) localStorage.setItem("walkie_user_role", result.role || result.user.role);
 
         showApp();
-        await loadEvents();
-        await loadEventControlList();
-        await loadDashboard();
-        await loadEventReportEvents();
-        await loadStaff();
+        eventListRequest = null;
+        await Promise.all([
+            loadEvents(),
+            loadEventControlList(),
+            loadDashboard(),
+            loadEventReportEvents(),
+            loadStaff()
+        ]);
         setAction("ISSUE");
         renderWalkies();
 
@@ -1715,6 +1717,24 @@ async function logoutUserFromPage() {
 
 
 
+
+/* Shared event-list request: report and event-control dropdowns use the same result. */
+let eventListRequest = null;
+async function fetchEventListOnce() {
+    if (!eventListRequest) {
+        eventListRequest = fetch(
+            EXEC_URL + "?api=eventList&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
+            { method: "GET", mode: "cors", cache: "no-store" }
+        ).then(r => r.json()).then(result => {
+            if (!result.success) throw new Error(result.message || "Unable to load events.");
+            return Array.isArray(result.events) ? result.events : [];
+        }).catch(error => {
+            eventListRequest = null;
+            throw error;
+        });
+    }
+    return eventListRequest;
+}
 
 /* =========================================================
    DASHBOARD & REPORTS
@@ -1774,48 +1794,20 @@ async function loadDashboard() {
 async function loadEventReportEvents() {
     const select = document.getElementById("reportEventName");
     if (!select) return;
-
     const current = select.value;
     select.innerHTML = '<option value="">Loading events...</option>';
-
     try {
-        const response = await fetch(
-            EXEC_URL + "?api=dashboard&token=" +
-            encodeURIComponent(localStorage.getItem("walkie_token") || ""),
-            { method: "GET", mode: "cors", cache: "no-store" }
-        );
-
-        const result = await response.json();
-
-        if (!result.success) {
-            throw new Error(result.message || "Unable to load dashboard event list.");
-        }
-
-        const events = Array.isArray(result.events) ? result.events : [];
-
+        const events = await fetchEventListOnce();
         select.innerHTML = '<option value="">Select Event</option>';
-
-        events.forEach(function(ev) {
+        events.forEach(ev => {
             if (!ev || !ev.name) return;
-
             const option = document.createElement("option");
             option.value = ev.name;
-            option.textContent = ev.name +
-                (String(ev.status || "").toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+            option.textContent = ev.name + (String(ev.status || "").toUpperCase() === "CLOSED" ? " — CLOSED" : "");
             select.appendChild(option);
         });
-
-        if (current) {
-            const exists = Array.from(select.options).some(function(o) {
-                return o.value === current;
-            });
-            if (exists) select.value = current;
-        }
-
-        if (events.length === 0) {
-            select.innerHTML = '<option value="">No events found</option>';
-        }
-
+        if (current && Array.from(select.options).some(o => o.value === current)) select.value = current;
+        if (!events.length) select.innerHTML = '<option value="">No events found</option>';
     } catch (error) {
         console.error("Event Report event loading error:", error);
         select.innerHTML = '<option value="">Unable to load events</option>';
@@ -1908,26 +1900,17 @@ async function loadEventControlList() {
     const select = document.getElementById("controlEventName");
     const closeBtn = document.getElementById("closeEventBtn");
     if (!select) return;
-
     select.innerHTML = '<option value="">Loading events...</option>';
-
     try {
-        const response = await fetch(
-            EXEC_URL + "?api=dashboard&token=" + encodeURIComponent(localStorage.getItem("walkie_token") || ""),
-            { method: "GET", mode: "cors", cache: "no-store" }
-        );
-        const result = await response.json();
-        if (!result.success) throw new Error(result.message || "Unable to load events.");
-
+        const events = await fetchEventListOnce();
         select.innerHTML = '<option value="">Select Event</option>';
-        (result.events || []).forEach(function(ev) {
+        events.forEach(ev => {
             const option = document.createElement("option");
             option.value = ev.name;
             option.textContent = ev.name + (String(ev.status).toUpperCase() === "CLOSED" ? " — CLOSED" : "");
             option.dataset.status = String(ev.status || "ACTIVE").toUpperCase();
             select.appendChild(option);
         });
-
         updateEventCloseButton();
     } catch (error) {
         console.error("Event control loading error:", error);
@@ -2232,102 +2215,24 @@ function sendReturnReminder(index) {
 ========================================================= */
 
 async function loadEvents() {
-
-    const eventSelect =
-        document.getElementById(
-            "eventName"
-        );
-
-
-    eventSelect.innerHTML =
-        '<option value="">Loading events...</option>';
-
-
+    const eventSelect = document.getElementById("eventName");
+    if (!eventSelect) return;
+    eventSelect.innerHTML = '<option value="">Loading events...</option>';
     try {
-
-        const response =
-            await fetch(
-                EXEC_URL +
-                "?api=events&token=" +
-                encodeURIComponent(localStorage.getItem("walkie_token") || ""),
-                {
-                    method: "GET",
-                    mode: "cors",
-                    cache: "no-store"
-                }
-            );
-
-
-        const result =
-            await response.json();
-
-
-        if (!result.success) {
-
-            eventSelect.innerHTML =
-                '<option value="">Unable to load events</option>';
-
-            console.error(
-                result.message
-            );
-
-            return;
-
-        }
-
-
-        eventSelect.innerHTML =
-            '<option value="">Select Event</option>';
-
-
-        if (
-            !result.events ||
-            result.events.length === 0
-        ) {
-
-            eventSelect.innerHTML =
-                '<option value="">No active events</option>';
-
-            return;
-
-        }
-
-
-        result.events.forEach(
-            function(eventName) {
-
-                const option =
-                    document.createElement(
-                        "option"
-                    );
-
-                option.value =
-                    eventName;
-
-                option.textContent =
-                    eventName;
-
-                eventSelect.appendChild(
-                    option
-                );
-
-            }
-        );
-
+        const events = await fetchEventListOnce();
+        const activeEvents = events.filter(ev => ["ACTIVE", "YES"].includes(String(ev.status || "ACTIVE").toUpperCase()));
+        eventSelect.innerHTML = '<option value="">Select Event</option>';
+        activeEvents.forEach(ev => {
+            const option = document.createElement("option");
+            option.value = ev.name;
+            option.textContent = ev.name;
+            eventSelect.appendChild(option);
+        });
+        if (!activeEvents.length) eventSelect.innerHTML = '<option value="">No active events</option>';
+    } catch (error) {
+        console.error("Event loading error:", error);
+        eventSelect.innerHTML = '<option value="">Unable to load events</option>';
     }
-
-    catch (error) {
-
-        console.error(
-            "Event loading error:",
-            error
-        );
-
-        eventSelect.innerHTML =
-            '<option value="">Unable to load events</option>';
-
-    }
-
 }
 
 
