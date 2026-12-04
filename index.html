@@ -1596,8 +1596,9 @@ function applyRoleVisibility() {
     const control = document.getElementById("eventToolsCard");
 
     if (dashboard) dashboard.style.display = (role === "ADMIN") ? "block" : "none";
-    if (report) report.style.display = "block";
-    if (control) control.style.display = "block";
+    // Report/control visibility is set after the event list is loaded.
+    if (report) report.style.display = "none";
+    if (control) control.style.display = "none";
 
     // Event dropdowns are loaded once during the authenticated startup sequence.
 }
@@ -1752,6 +1753,36 @@ async function fetchEventListOnce() {
    DASHBOARD & REPORTS
 ========================================================= */
 
+function isSheetActiveEvent(ev) {
+    const sheetStatus = String(ev && ev.sheetStatus || ev && ev.status || "ACTIVE").toUpperCase();
+    return sheetStatus === "ACTIVE" || sheetStatus === "YES";
+}
+
+function isDashboardOpenEvent(ev) {
+    const dashboardStatus = String(ev && ev.dashboardStatus || ev && ev.status || "ACTIVE").toUpperCase();
+    return dashboardStatus !== "CLOSED";
+}
+
+function updateOperationalSectionVisibility(events) {
+    const list = Array.isArray(events) ? events : [];
+    const sheetActiveEvents = list.filter(isSheetActiveEvent);
+    const openEvents = sheetActiveEvents.filter(isDashboardOpenEvent);
+    const hasSheetActiveEvents = sheetActiveEvents.length > 0;
+    const hasOpenEvents = openEvents.length > 0;
+    const role = String(localStorage.getItem("walkie_user_role") || "").toUpperCase();
+    const report = document.getElementById("eventReportCard");
+    const control = document.getElementById("eventToolsCard");
+
+    // Reports remain available for ACTIVE spreadsheet events, including dashboard-closed events.
+    if (report) report.style.display = hasSheetActiveEvents ? "block" : "none";
+
+    // ADMIN retains the control area to reopen a dashboard-closed ACTIVE event.
+    // Operators see controls only when at least one ACTIVE event is open.
+    if (control) {
+        control.style.display = (role === "ADMIN" ? hasSheetActiveEvents : hasOpenEvents) ? "block" : "none";
+    }
+}
+
 async function loadDashboard() {
     const status = document.getElementById("dashboardStatus");
     if (status) {
@@ -1785,14 +1816,17 @@ async function loadDashboard() {
         if (reportSelect) {
             const current = reportSelect.value;
             reportSelect.innerHTML = '<option value="">Select Event</option>';
-            (result.events || []).forEach(function(ev) {
+            (result.events || []).filter(isSheetActiveEvent).forEach(function(ev) {
                 const option = document.createElement("option");
                 option.value = ev.name;
-                option.textContent = ev.name + (String(ev.status).toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+                option.textContent = ev.name + (String(ev.dashboardStatus || ev.status || "ACTIVE").toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+                option.dataset.status = String(ev.dashboardStatus || ev.status || "ACTIVE").toUpperCase();
                 reportSelect.appendChild(option);
             });
-            if (current) reportSelect.value = current;
+            if (current && Array.from(reportSelect.options).some(o => o.value === current)) reportSelect.value = current;
+            else document.getElementById("eventReportSummary").style.display = "none";
         }
+        updateOperationalSectionVisibility(result.events || []);
 
         if (status) {
             status.textContent = "✅ Dashboard updated.";
@@ -1815,15 +1849,18 @@ async function loadEventReportEvents() {
     try {
         const events = await fetchEventListOnce();
         select.innerHTML = '<option value="">Select Event</option>';
-        events.forEach(ev => {
-            if (!ev || !ev.name) return;
+        const activeEvents = events.filter(ev => ev && ev.name && isSheetActiveEvent(ev));
+        activeEvents.forEach(ev => {
             const option = document.createElement("option");
             option.value = ev.name;
-            option.textContent = ev.name + (String(ev.status || "").toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+            option.textContent = ev.name + (String(ev.dashboardStatus || ev.status || "ACTIVE").toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+            option.dataset.status = String(ev.dashboardStatus || ev.status || "ACTIVE").toUpperCase();
             select.appendChild(option);
         });
         if (current && Array.from(select.options).some(o => o.value === current)) select.value = current;
-        if (!events.length) select.innerHTML = '<option value="">No events found</option>';
+        else document.getElementById("eventReportSummary").style.display = "none";
+        updateOperationalSectionVisibility(events);
+        if (!activeEvents.length) select.innerHTML = '<option value="">No active events</option>';
     } catch (error) {
         console.error("Event Report event loading error:", error);
         select.innerHTML = '<option value="">Unable to load events</option>';
@@ -1836,6 +1873,12 @@ async function loadEventReport() {
     if (!select || !box) return;
 
     if (!select.value) {
+        box.style.display = "none";
+        return;
+    }
+
+    const selectedReportOption = select.options[select.selectedIndex];
+    if (!selectedReportOption || !select.value) {
         box.style.display = "none";
         return;
     }
@@ -1920,14 +1963,20 @@ async function loadEventControlList() {
     select.innerHTML = '<option value="">Loading events...</option>';
     try {
         const events = await fetchEventListOnce();
+        const role = String(localStorage.getItem("walkie_user_role") || "").toUpperCase();
+        const sheetActiveEvents = events.filter(isSheetActiveEvent);
+        const openEvents = sheetActiveEvents.filter(isDashboardOpenEvent);
+        const visibleEvents = role === "ADMIN" ? sheetActiveEvents : openEvents;
+        updateOperationalSectionVisibility(events);
         select.innerHTML = '<option value="">Select Event</option>';
-        events.forEach(ev => {
+        visibleEvents.forEach(ev => {
             const option = document.createElement("option");
             option.value = ev.name;
-            option.textContent = ev.name + (String(ev.status).toUpperCase() === "CLOSED" ? " — CLOSED" : "");
+            option.textContent = ev.name + (String(ev.status).toUpperCase() === "CLOSED" ? " — CLOSED (Reopen)" : "");
             option.dataset.status = String(ev.status || "ACTIVE").toUpperCase();
             select.appendChild(option);
         });
+        if (!visibleEvents.length) select.innerHTML = '<option value="">No active events</option>';
         updateEventCloseButton();
     } catch (error) {
         console.error("Event control loading error:", error);
@@ -1944,6 +1993,16 @@ function updateEventCloseButton() {
     const role = String(localStorage.getItem("walkie_user_role") || "").toUpperCase();
     const selected = select.options[select.selectedIndex];
     const status = selected ? String(selected.dataset.status || "").toUpperCase() : "";
+
+    const summary = document.getElementById("outstandingSummary");
+    const statusBox = document.getElementById("eventControlStatus");
+    if (status === "CLOSED") {
+        if (summary) summary.style.display = "none";
+        if (role !== "ADMIN" && statusBox) {
+            statusBox.textContent = "This event is closed. Event controls are available only for active events.";
+            statusBox.className = "status warning";
+        }
+    }
 
     if (role === "ADMIN" && select.value) {
         btn.style.display = "inline-block";
@@ -1993,6 +2052,7 @@ async function reopenSelectedEvent() {
         statusBox.textContent = "✅ " + result.message;
         statusBox.className = "status success";
         await loadEvents();
+        eventListRequest = null;
         await loadEventControlList();
         select.value = eventName;
         await loadOutstanding();
@@ -2043,9 +2103,10 @@ async function closeSelectedEvent() {
         statusBox.textContent = "✅ " + result.message;
         statusBox.className = "status success";
         await loadEvents();
+        eventListRequest = null;
         await loadEventControlList();
         select.value = eventName;
-        // Closed events remain available in the event-control list for reminders.
+        // Closed events remain in the ADMIN control list only so they can be reopened.
         await loadOutstanding();
         updateEventCloseButton();
     } catch (error) {
@@ -2086,8 +2147,17 @@ async function loadOutstanding() {
 
     if (!select.value) {
         summary.style.display = "none";
-        statusBox.textContent = "❌ Please select an event.";
+        statusBox.textContent = "❌ Please select an active event.";
         statusBox.className = "status error";
+        return;
+    }
+
+    const selectedOption = select.options[select.selectedIndex];
+    const selectedStatus = String(selectedOption && selectedOption.dataset.status || "").toUpperCase();
+    if (selectedStatus === "CLOSED") {
+        summary.style.display = "none";
+        statusBox.textContent = "This event is closed. Reopen it to resume operational tracking. Historical records are preserved.";
+        statusBox.className = "status warning";
         return;
     }
 
@@ -2238,7 +2308,7 @@ async function loadEvents() {
     eventSelect.innerHTML = '<option value="">Loading events...</option>';
     try {
         const events = await fetchEventListOnce();
-        const activeEvents = events.filter(ev => ["ACTIVE", "YES"].includes(String(ev.status || "ACTIVE").toUpperCase()));
+        const activeEvents = events.filter(ev => isSheetActiveEvent(ev) && isDashboardOpenEvent(ev));
         eventSelect.innerHTML = '<option value="">Select Event</option>';
         activeEvents.forEach(ev => {
             const option = document.createElement("option");
