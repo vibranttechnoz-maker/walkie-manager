@@ -1409,6 +1409,8 @@ let action = "ISSUE";
 let walkies = [];
 
 let returnDetails = {};
+let returnDetailsTimer = null;
+let returnDetailsRequestId = 0;
 
 let lastScanned = "";
 
@@ -1465,7 +1467,7 @@ function setAction(newAction) {
         document.getElementById("mobile").value = "";
 
         if (walkies.length > 0) {
-            loadReturnDetails();
+            scheduleReturnDetailsLookup();
         }
 
     }
@@ -2340,6 +2342,11 @@ async function loadStaff() {
 ========================================================= */
 
 function hideReturnDetails() {
+    if (returnDetailsTimer) {
+        clearTimeout(returnDetailsTimer);
+        returnDetailsTimer = null;
+    }
+    returnDetailsRequestId++;
 
     const card =
         document.getElementById(
@@ -2538,6 +2545,16 @@ function renderReturnDetails(
 }
 
 
+// Batch rapid QR scans into one current-holder lookup instead of sending
+// one full-history request for every scanned walkie.
+function scheduleReturnDetailsLookup() {
+    if (returnDetailsTimer) clearTimeout(returnDetailsTimer);
+    returnDetailsTimer = setTimeout(function() {
+        returnDetailsTimer = null;
+        loadReturnDetails();
+    }, 300);
+}
+
 async function loadReturnDetails() {
 
     if (
@@ -2551,6 +2568,9 @@ async function loadReturnDetails() {
 
     }
 
+
+    const requestId = ++returnDetailsRequestId;
+    const requestedWalkies = walkies.slice();
 
     setStatus(
         "⏳ Checking current holder details...",
@@ -2574,7 +2594,7 @@ async function loadReturnDetails() {
 
     params.append(
         "walkies",
-        walkies.join("|")
+        requestedWalkies.join("|")
     );
 
 
@@ -2596,6 +2616,10 @@ async function loadReturnDetails() {
         const result =
             await response.json();
 
+        // Ignore an older response if the batch changed while it was in flight.
+        if (requestId !== returnDetailsRequestId ||
+            requestedWalkies.join("|") !== walkies.join("|") ||
+            action !== "RETURN") return;
 
         if (!result.success) {
 
@@ -3033,7 +3057,7 @@ function addWalkie(
         action === "RETURN"
     ) {
 
-        loadReturnDetails();
+        scheduleReturnDetailsLookup();
 
     }
 
@@ -3274,7 +3298,7 @@ function removeWalkie(
         action === "RETURN"
     ) {
 
-        loadReturnDetails();
+        scheduleReturnDetailsLookup();
 
     }
 
